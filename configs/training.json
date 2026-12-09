@@ -1,0 +1,57 @@
+{
+  "sample_budgets": [
+    2,
+    5,
+    10,
+    20,
+    50,
+    100
+  ],
+  "seeds": [
+    42,
+    123,
+    456,
+    789,
+    101,
+    202,
+    303,
+    404,
+    505,
+    606
+  ],
+  "split_seed": 42,
+  "image_size": 224,
+  "batch_size": 32,
+  "max_epochs": 30,
+  "early_stopping_patience": 7,
+  "learning_rate": 0.001,
+  "weight_decay": 0.0001,
+  "scheduler": "cosine_annealing",
+  "early_stopping_metric": "val_f1_macro",
+  "methods": {
+    "M-CNN": {
+      "model": "EfficientNet-B0",
+      "pretrained": "ImageNet",
+      "strategy": "full_fine_tuning"
+    },
+    "M-ViT": {
+      "model": "ViT-B/16",
+      "pretrained": "ImageNet",
+      "strategy": "linear_probing"
+    },
+    "M-CLIP": {
+      "model": "ViT-B/32 (OpenCLIP)",
+      "pretrained": "LAION-2B (laion2b_s34b_b79k)",
+      "strategy": "linear_probing",
+      "classifier": "sklearn_logistic_regression",
+      "classifier_params": {
+        "max_iter": 1000,
+        "C": 1.0
+      }
+    }
+  },
+  "deterministic": {
+    "cudnn_deterministic": true,
+    "cudnn_benchmark": false
+  }
+}
