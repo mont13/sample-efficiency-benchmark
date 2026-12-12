@@ -66,12 +66,18 @@ def load_local_imagefolder(data_path: str):
 
     train_dir = Path(data_path) / "train"
     test_dir = Path(data_path) / "test"
+    # One class map, defined by the training split and reused for the test split. A class may be missing from the
+    # test split (DS3: 28 training classes, 27 in test); mapping each split separately would shift the labels of all
+    # classes sorted after the missing one.
+    train_class_names = sorted(d.name for d in train_dir.iterdir() if d.is_dir())
+    class_to_idx = {name: i for i, name in enumerate(train_class_names)}
 
     def load_split(split_dir):
-        images, labels, class_names = [], [], []
+        images, labels = [], []
         class_dirs = sorted([d for d in split_dir.iterdir() if d.is_dir()])
-        class_names = [d.name for d in class_dirs]
-        class_to_idx = {name: i for i, name in enumerate(class_names)}
+        unknown = [d.name for d in class_dirs if d.name not in class_to_idx]
+        if unknown:
+            raise ValueError(f"classes in {split_dir} missing from the training split: {unknown}")
 
         for cls_dir in class_dirs:
             for img_path in sorted(cls_dir.iterdir()):
@@ -81,11 +87,11 @@ def load_local_imagefolder(data_path: str):
 
         ds = Dataset.from_dict({"image": images, "label": labels})
         ds = ds.cast_column("image", HFImage())
-        return ds, class_names
+        return ds
 
-    train_ds, class_names = load_split(train_dir)
-    test_ds, _ = load_split(test_dir)
-    return train_ds, test_ds, class_names
+    train_ds = load_split(train_dir)
+    test_ds = load_split(test_dir)
+    return train_ds, test_ds, train_class_names
 
 
 def load_dataset_auto(dataset_id: str, cfg: dict):
@@ -350,7 +356,7 @@ def evaluate_model(model, test_loader):
             all_labels.extend(labels.cpu().numpy())
 
     acc = accuracy_score(all_labels, all_preds)
-    f1 = f1_score(all_labels, all_preds, average="macro", zero_division=0)
+    f1 = f1_score(all_labels, all_preds, average="macro", zero_division=0, labels=np.unique(all_labels))
     return acc, f1
 
 
@@ -427,7 +433,7 @@ def run_clip_probe(train_hf, test_hf, class_names, n_per_class, seed,
     y_pred = clf.predict(X_test)
 
     acc = accuracy_score(y_test, y_pred)
-    f1 = f1_score(y_test, y_pred, average="macro", zero_division=0)
+    f1 = f1_score(y_test, y_pred, average="macro", zero_division=0, labels=np.unique(y_test))
     return acc, f1
 
 
@@ -567,7 +573,8 @@ def run_experiment(dataset_id: str, method: str, resume: bool = True):
 
                 elapsed = time.time() - t0
                 if method == "M-CLIP":
-                    n_train = len(train_hf) if budget == "all" else budget * num_classes
+                    # realized count: classes with fewer images than the budget contribute all they have
+                    n_train = len(train_hf) if budget == "all" else len(subsample_per_class(train_hf, budget, seed))
                 else:
                     n_train = len(tr_indices)
 

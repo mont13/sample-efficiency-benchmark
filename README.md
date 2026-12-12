@@ -86,6 +86,10 @@ Caveats that matter for interpreting the results:
 - DS1 and DS5 come from the same PlantVillage collection, with disjoint classes, so they are not fully independent.
 - In DS5, 512 test images of 84 leaves that also occur in training were removed with the authors' leaf map. The map covers
   about 74 % of the images, so images without a leaf identifier may still show the same leaf in train and test.
+- In DS1, the same rule removed 178 test images of 37 leaves (all `Apple___healthy`), leaving 433 test images in four
+  classes. The same coverage caveat applies.
+- DS3 has 28 training classes and 27 test classes. The class index is built from the training split and reused for the
+  test split; macro-F1 is averaged over the classes present in the test split.
 - The first version of the paper used two other datasets, which were removed because their licence and provenance could
   not be established: former DS4 (`LamTNguyen/plantdoc-synthetic`) and former DS5 (`A2H0H0R1/plant-disease`, an
   offline-augmented 38-class PlantVillage derivative whose random split can place augmented variants of one leaf in both
@@ -96,6 +100,7 @@ Preparation:
 
 ```bash
 python scripts/download_plantvillage_apple.py   # DS1 -> data/plantvillage_apple/{train,test}
+python scripts/fix_ds1_leaf_overlap.py data/plantvillage_apple --apply   # DS1: move test images of leaves seen in training
 python scripts/download_plantvillage_noapple.py # DS5 -> data/plantvillage_noapple/{train,test}
 git clone https://github.com/pratikkayal/PlantDoc-Dataset.git /tmp/plantdoc \
   && git -C /tmp/plantdoc checkout 5467f6012d78d1c446145d5f582da6096f852ae8 \

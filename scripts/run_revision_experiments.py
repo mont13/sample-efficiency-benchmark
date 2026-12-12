@@ -312,7 +312,7 @@ def run_frozen_lr(dataset_id, backbones, budgets, seeds):
                         clf.fit(Xtr[idx], ytr[idx])
                         pred = clf.predict(Xte)
                         acc = accuracy_score(yte, pred)
-                        f1 = f1_score(yte, pred, average="macro", zero_division=0)
+                        f1 = f1_score(yte, pred, average="macro", zero_division=0, labels=np.unique(yte))
                         res["cells"][key] = {"budget": str(budget), "seed": seed, "n_train_samples": len(idx),
                                              "split": split, "C": chosen,
                                              "accuracy": round(acc, 4), "f1_macro": round(f1, 4),
