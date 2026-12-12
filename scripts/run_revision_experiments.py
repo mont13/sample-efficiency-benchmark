@@ -335,7 +335,7 @@ def parse_budgets(s):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--exp", required=True, choices=["fixed_epochs", "frozen_lr"])
-    ap.add_argument("--dataset", required=True, choices=["DS1", "DS2", "DS3", "DS4", "DS5", "DS6"])
+    ap.add_argument("--dataset", required=True, choices=["DS1", "DS2", "DS3", "DS5", "DS6"])
     ap.add_argument("--methods", default="M-CNN,M-ViT", help="fixed_epochs: M-CNN,M-ViT")
     ap.add_argument("--backbones", default="CLIP,EffNet,ViT", help="frozen_lr: CLIP,EffNet,ViT")
     ap.add_argument("--budgets", default=None)

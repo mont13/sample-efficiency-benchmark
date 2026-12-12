@@ -25,7 +25,7 @@ RESULTS_DIR = Path(os.environ.get("SE_RESULTS_DIR", Path(__file__).parent.parent
 PLOTS_DIR = Path(os.environ.get("SE_PLOTS_DIR", Path(__file__).parent.parent / "article" / "figures"))
 TABLES_DIR = Path(os.environ.get("SE_TABLES_DIR", Path(__file__).parent.parent / "article" / "tables"))
 
-DATASETS = ["DS1", "DS2", "DS3", "DS4", "DS5", "DS6"]
+DATASETS = os.environ.get("SE_DATASETS", "DS1,DS2,DS3,DS5,DS6").split(",")
 METHODS = ["M-CNN", "M-ViT", "M-CLIP"]
 BUDGETS = [2, 5, 10, 20, 50, 100]  # "all" handled separately
 
@@ -37,12 +37,11 @@ DS_NAMES = {
     "DS1": "PlantVillage Apple\n(4 cls)",
     "DS2": "Plant Pathology 2021\n(6 cls)",
     "DS3": "PlantDoc Real\n(28 cls)",
-    "DS4": "PlantDoc Synthetic\n(21 cls)",
-    "DS5": "PlantVillage Full\n(38 cls)",
+    "DS5": "PlantVillage\n(34 cls)",
     "DS6": "IP102 Insect Pests\n(102 cls)",
 }
 
-DS_CLASSES = {"DS1": 4, "DS2": 6, "DS3": 28, "DS4": 21, "DS5": 38, "DS6": 102}
+DS_CLASSES = {"DS1": 4, "DS2": 6, "DS3": 28, "DS5": 34, "DS6": 102}
 
 
 def load_results():
@@ -85,13 +84,13 @@ def extract_curve(result_json, metric="accuracy"):
         if b in budget_vals and len(budget_vals[b]) > 0:
             budgets_sorted.append(b)
             means.append(np.mean(budget_vals[b]))
-            stds.append(np.std(budget_vals[b]))
+            stds.append(np.std(budget_vals[b], ddof=1) if len(budget_vals[b]) > 1 else 0.0)  # sample SD, as in the tables
 
     return budgets_sorted, means, stds
 
 
 def plot_efficiency_curves(data):
-    """Fig 1: Accuracy vs samples/class — 2×3 grid for 6 datasets."""
+    """Fig 1: Accuracy vs samples/class — one panel per dataset."""
     available_ds = [ds for ds in DATASETS if any(data[ds][m] is not None for m in METHODS)]
     n_ds = len(available_ds)
     if n_ds == 0:
@@ -136,10 +135,17 @@ def plot_efficiency_curves(data):
         row, col = divmod(i, ncols)
         axes[row][col].set_visible(False)
 
-    # Legend on last visible axes
+    # Legend: in the first unused panel if there is one, otherwise below the grid
     handles, labels = axes[0][0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", ncol=3, fontsize=10,
-               bbox_to_anchor=(0.5, -0.02))
+    if n_ds < nrows * ncols:
+        row, col = divmod(n_ds, ncols)
+        spare = axes[row][col]
+        spare.set_visible(True)
+        spare.axis("off")
+        spare.legend(handles, labels, loc="center", fontsize=12, frameon=False)
+    else:
+        fig.legend(handles, labels, loc="lower center", ncol=3, fontsize=10,
+                   bbox_to_anchor=(0.5, -0.02))
 
     plt.tight_layout()
     PLOTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -152,15 +158,15 @@ def plot_efficiency_curves(data):
 def plot_elbow_vs_classes(data):
     """Fig 2: Grouped bar chart — elbow points per dataset sorted by visual difficulty."""
     # Datasets sorted by visual difficulty (Easy -> Hard)
-    ds_order = ["DS1", "DS5", "DS3", "DS4", "DS2", "DS6"]
+    ds_order = ["DS1", "DS5", "DS3", "DS2", "DS6"]
     ds_labels = {
         "DS1": "DS1\nPlantVillage Apple\n(4 classes)",
-        "DS5": "DS5\nPlantVillage Full\n(38 classes)",
+        "DS5": "DS5\nPlantVillage\n(34 classes)",
         "DS3": "DS3\nPlantDoc Real\n(28 classes)",
-        "DS4": "DS4\nPlantDoc Synth.\n(21 classes)",
         "DS2": "DS2\nPlant Path. 2021\n(6 classes)",
         "DS6": "DS6\nIP102 Insects\n(102 classes)",
     }
+    ds_order = [d for d in ds_order if d in DATASETS]
     SENTINEL = 150  # visual height for ">100"
 
     # Compute elbow values for all datasets and methods

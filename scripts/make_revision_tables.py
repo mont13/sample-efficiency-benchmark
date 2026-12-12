@@ -19,10 +19,12 @@ REV = Path(os.environ["REV_RESULTS_DIR"]) if os.environ.get("REV_RESULTS_DIR") e
 OUT = Path(os.environ.get("OUT_DIR", "."))
 OUT.mkdir(parents=True, exist_ok=True)
 
-DATASETS = ["DS1", "DS2", "DS3", "DS4", "DS5", "DS6"]
+# SE_DATASETS selects a subset, e.g. "DS2,DS3,DS5,DS6" for the Friedman tests without DS1
+DATASETS = os.environ.get("SE_DATASETS", "DS1,DS2,DS3,DS5,DS6").split(",")
 NAMES = {"DS1": "PlantVillage Apple", "DS2": "Plant Pathology 2021", "DS3": "PlantDoc Real",
-         "DS4": "PlantDoc Synthetic", "DS5": "PlantVillage Full", "DS6": "IP102 Insect Pests"}
-CLASSES = {"DS1": 4, "DS2": 6, "DS3": 28, "DS4": 21, "DS5": 38, "DS6": 102}
+         "DS5": "PlantVillage (34 cl.)", "DS6": "IP102 Insect Pests"}
+CLASSES = {"DS1": 4, "DS2": 6, "DS3": 28, "DS5": 34, "DS6": 102}
+
 METHODS = ["M-CNN", "M-ViT", "M-CLIP"]
 BUDGETS = ["2", "5", "10", "20", "50", "100", "all"]
 SEEDS = [42, 123, 456, 789, 101, 202, 303, 404, 505, 606]
@@ -136,7 +138,7 @@ if REV and REV.exists():
         "EffNet-LR cvC": lambda ds: rv(f"frozen_lr_{ds}_EffNet-LR_full_cvC.json"),
         "CLIP-LR cvC": lambda ds: rv(f"frozen_lr_{ds}_CLIP-LR_full_cvC.json"),
         "ViT-LR cvC": lambda ds: rv(f"frozen_lr_{ds}_ViT-LR_full_cvC.json"),
-        # fixed epochs: base (2..20 all datasets) merged with tag hi (50..all on DS1, DS3, DS4)
+        # fixed epochs: base (2..20 all datasets) merged with tag hi (50..all on DS1, DS3, DS5)
         "M-CNN fixed+hi": lambda ds: {**rv(f"fixed_epochs_{ds}_M-CNN.json"), **rv(f"fixed_epochs_hi_{ds}_M-CNN.json")},
         "M-ViT fixed+hi": lambda ds: {**rv(f"fixed_epochs_{ds}_M-ViT.json"), **rv(f"fixed_epochs_hi_{ds}_M-ViT.json")},
         "M-CNN fixed p85": lambda ds: rv(f"fixed_epochs_p85_{ds}_M-CNN.json"),
@@ -163,7 +165,7 @@ if REV and REV.exists():
         return {"mean_pp": 100 * float(np.mean(d)), "n": len(d), "a_better": int(sum(x > 0 for x in d))}
 
     comparisons = [
-        ("CLIP-LR", "M-CLIP", "sanity: CLIP-LR full must reproduce M-CLIP"),
+        ("CLIP-LR", "M-CLIP", "check that CLIP-LR with C = 1 reproduces M-CLIP (within 0.1 points)"),
         ("M-CLIP", "CLIP-LR matched", "hold-out effect for CLIP (full vs M-CNN training part)"),
         ("M-CNN fixed", "M-CNN", "M-CNN: fixed 30 epochs on all budget samples vs main protocol"),
         ("M-ViT fixed", "M-ViT", "M-ViT: fixed 30 epochs on all budget samples vs main protocol"),
@@ -183,8 +185,8 @@ if REV and REV.exists():
         ("M-CNN fixed+hi", "CLIP-LR cvC", "M-CNN fixed epochs vs CLIP probe with CV-chosen C"),
         ("M-CNN fixed+hi", "M-CLIP", "M-CNN fixed epochs vs M-CLIP (main)"),
         ("M-ViT fixed+hi", "M-CLIP", "M-ViT fixed epochs vs M-CLIP (main)"),
-        ("M-CNN fixed+hi", "M-CNN", "M-CNN fixed epochs (incl. 50..all) vs main protocol"),
-        ("M-ViT fixed+hi", "M-ViT", "M-ViT fixed epochs (incl. 50..all) vs main protocol"),
+        ("M-CNN fixed+hi", "M-CNN", "M-CNN fixed epochs (including 50, 100 and all) vs main protocol"),
+        ("M-ViT fixed+hi", "M-ViT", "M-ViT fixed epochs (including 50, 100 and all) vs main protocol"),
         ("M-CNN fixed p85", "M-CNN", "M-CNN fixed epochs on the same 85% vs main protocol (early stopping effect)"),
         ("M-CNN fixed", "M-CNN fixed p85", "M-CNN fixed epochs: all samples vs 85% (hold-out effect)"),
         ("M-ViT fixed p85", "M-ViT", "M-ViT fixed epochs on the same 85% vs main protocol"),
@@ -236,8 +238,8 @@ if REV and REV.exists():
                 if None in r:
                     break
                 rows.append([np.mean(x) for x in r])
-            if len(rows) < 6:
-                S.append(f"- budget {bud}: incomplete")
+            if len(rows) < len(DATASETS):
+                S.append(f"- budget {bud}: not evaluated (these runs do not cover all datasets at this budget)")
                 continue
             mat = np.array(rows)
             chi, p = stats.friedmanchisquare(*mat.T)

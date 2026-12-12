@@ -30,7 +30,7 @@ import scikit_posthocs as sp
 RESULTS_DIR = Path(os.environ.get("SE_RESULTS_DIR", Path(__file__).parent.parent / "results"))
 OUTPUT_PATH = Path(os.environ.get("SE_OUTPUT", Path(__file__).parent.parent / "statistical_analysis.json"))
 
-DATASETS = ["DS1", "DS2", "DS3", "DS4", "DS5", "DS6"]
+DATASETS = ["DS1", "DS2", "DS3", "DS5", "DS6"]
 METHODS = ["M-CNN", "M-ViT", "M-CLIP"]
 BUDGETS = ["2", "5", "10", "20", "50", "100", "all"]
 SEEDS = [int(x) for x in os.environ.get("SE_SEEDS", "42,123,456").split(",")]

@@ -6,8 +6,7 @@ ID & Name & Classes & M-CNN & M-ViT & M-CLIP\\
 DS1 & PlantVillage Apple & 4 & 20 & 50 & 5\\
 DS2 & Plant Pathology 2021 & 6 & $>$100 & $>$100 & $>$100\\
 DS3 & PlantDoc Real & 28 & 100 & 100 & 50\\
-DS4 & PlantDoc Synthetic & 21 & 50 & 50 & 50\\
-DS5 & PlantVillage Full & 38 & 20 & 50 & 50\\
+DS5 & PlantVillage (34 cl.) & 34 & 20 & 50 & 50\\
 DS6 & IP102 Insect Pests & 102 & $>$100 & $>$100 & $>$100\\
 \bottomrule
 \end{tabular}
@@ -22,10 +21,7 @@ DS2 & M-CLIP & 100 & $>$100 & $>$100\\
 DS3 & M-CNN & 50 & 100 & 100\\
 DS3 & M-ViT & 50 & 100 & 100\\
 DS3 & M-CLIP & 50 & 50 & 100\\
-DS4 & M-CNN & 50 & 50 & 100\\
-DS4 & M-ViT & 50 & 50 & 100\\
-DS4 & M-CLIP & 50 & 50 & 50\\
-DS5 & M-CNN & 20 & 20 & 50\\
+DS5 & M-CNN & 10 & 20 & 50\\
 DS5 & M-ViT & 20 & 50 & 100\\
 DS5 & M-CLIP & 20 & 50 & $>$100\\
 DS6 & M-CNN & $>$100 & $>$100 & $>$100\\
@@ -36,15 +32,14 @@ DS6 & M-CLIP & $>$100 & $>$100 & $>$100\\
 DS1 PlantVillage Apple & 4 & $0.763 \pm 0.112$ & $0.750 \pm 0.112$ & $0.908 \pm 0.018$ & M-CLIP\\
 DS2 Plant Pathology 2021 & 6 & $0.500 \pm 0.064$ & $0.422 \pm 0.036$ & $0.553 \pm 0.035$ & M-CLIP\\
 DS3 PlantDoc Real & 28 & $0.352 \pm 0.039$ & $0.292 \pm 0.017$ & $0.334 \pm 0.034$ & M-CNN\\
-DS4 PlantDoc Synthetic & 21 & $0.317 \pm 0.022$ & $0.272 \pm 0.029$ & $0.346 \pm 0.028$ & M-CLIP\\
-DS5 PlantVillage Full & 38 & $0.837 \pm 0.026$ & $0.801 \pm 0.014$ & $0.768 \pm 0.011$ & M-CNN\\
+DS5 PlantVillage (34 cl.) & 34 & $0.848 \pm 0.022$ & $0.784 \pm 0.016$ & $0.772 \pm 0.007$ & M-CNN\\
 DS6 IP102 Insect Pests & 102 & $0.237 \pm 0.014$ & $0.310 \pm 0.011$ & $0.280 \pm 0.015$ & M-ViT\\
 
 % Friedman (datasets as blocks, mean over 10 seeds)
-% budget 2: n=6 chi2=6.33 p=0.042 ranks M-CNN 2.33, M-ViT 2.50, M-CLIP 1.17 | Nemenyi M-CNN vs M-ViT p=0.955, M-CNN vs M-CLIP p=0.107, M-ViT vs M-CLIP p=0.055
-% budget 5: n=6 chi2=2.33 p=0.311 ranks M-CNN 2.33, M-ViT 2.17, M-CLIP 1.50
-% budget 10: n=6 chi2=2.33 p=0.311 ranks M-CNN 1.83, M-ViT 2.50, M-CLIP 1.67
-% budget 20: n=6 chi2=2.33 p=0.311 ranks M-CNN 1.83, M-ViT 2.50, M-CLIP 1.67
-% budget 50: n=6 chi2=6.33 p=0.042 ranks M-CNN 1.17, M-ViT 2.50, M-CLIP 2.33 | Nemenyi M-CNN vs M-ViT p=0.055, M-CNN vs M-CLIP p=0.107, M-ViT vs M-CLIP p=0.955
-% budget 100: n=6 chi2=7.00 p=0.030 ranks M-CNN 1.17, M-ViT 2.17, M-CLIP 2.67 | Nemenyi M-CNN vs M-ViT p=0.193, M-CNN vs M-CLIP p=0.025, M-ViT vs M-CLIP p=0.662
-% budget all: n=6 chi2=12.00 p=0.002 ranks M-CNN 1.00, M-ViT 2.00, M-CLIP 3.00 | Nemenyi M-CNN vs M-ViT p=0.193, M-CNN vs M-CLIP p=0.002, M-ViT vs M-CLIP p=0.193
+% budget 2: n=5 chi2=4.80 p=0.091 ranks M-CNN 2.40, M-ViT 2.40, M-CLIP 1.20
+% budget 5: n=5 chi2=4.80 p=0.091 ranks M-CNN 2.40, M-ViT 2.40, M-CLIP 1.20
+% budget 10: n=5 chi2=1.20 p=0.549 ranks M-CNN 1.80, M-ViT 2.40, M-CLIP 1.80
+% budget 20: n=5 chi2=1.20 p=0.549 ranks M-CNN 1.80, M-ViT 2.40, M-CLIP 1.80
+% budget 50: n=5 chi2=4.80 p=0.091 ranks M-CNN 1.20, M-ViT 2.40, M-CLIP 2.40
+% budget 100: n=5 chi2=5.20 p=0.074 ranks M-CNN 1.20, M-ViT 2.20, M-CLIP 2.60
+% budget all: n=5 chi2=10.00 p=0.007 ranks M-CNN 1.00, M-ViT 2.00, M-CLIP 3.00 | Nemenyi M-CNN vs M-ViT p=0.254, M-CNN vs M-CLIP p=0.004, M-ViT vs M-CLIP p=0.254

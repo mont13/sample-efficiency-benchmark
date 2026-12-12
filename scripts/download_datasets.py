@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Author: Miroslav Jaroš, Mendel University in Brno
 # SPDX-License-Identifier: MIT
-"""Download and prepare all DS1-DS6 datasets for sample efficiency experiments."""
+"""Download and prepare the Hugging Face datasets (DS2, DS6) and check the local ones for sample efficiency experiments."""
 
 import json
 import os
@@ -27,6 +27,8 @@ def download_all():
 
         if cfg.get("type") == "local":
             path = PROJECT_ROOT.parent / cfg["path"]
+            if not path.exists():
+                path = PROJECT_ROOT / cfg["path"]
             if path.exists():
                 n_train = len(list((path / "train").rglob("*.*"))) if (path / "train").exists() else 0
                 n_test = len(list((path / "test").rglob("*.*"))) if (path / "test").exists() else 0

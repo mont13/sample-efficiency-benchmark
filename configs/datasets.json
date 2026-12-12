@@ -40,29 +40,20 @@
     "terms": "CC BY 4.0 (repository licence); images were collected from the web by the dataset authors",
     "prepare": "clone the repository at the given commit and copy its train/ and test/ folders to data/plantdoc_real/"
   },
-  "DS4": {
-    "name": "PlantDoc Synthetic",
-    "type": "huggingface",
-    "hf_id": "LamTNguyen/plantdoc-synthetic",
-    "num_classes": 21,
-    "train_size": 1748,
-    "test_size": 438,
-    "domain": "multi_crop_disease_synth",
-    "note": "512x512 uniform, synthetic augmentation of PlantDoc",
-    "revision": "b20b3cb8bab21ae2c47f02538e4e0741e55220a3",
-    "terms": "no licence or provenance statement on the dataset page"
-  },
   "DS5": {
-    "name": "PlantVillage Full",
-    "type": "huggingface",
-    "hf_id": "A2H0H0R1/plant-disease",
-    "num_classes": 38,
-    "train_size": 70295,
-    "test_size": 17574,
-    "domain": "multi_crop_disease_full",
-    "note": "256x256, well-balanced (1.23x imbalance ratio)",
-    "revision": "7fb79c46da8aabe02ddfb43c25ed9b87891eceb2",
-    "terms": "no licence statement on the dataset page; appears to be an offline-augmented PlantVillage derivative (New Plant Diseases), so augmented variants of one leaf can occur in both train and test of the random 80/20 split, and its Apple classes overlap with DS1"
+    "name": "PlantVillage (34 non-Apple classes)",
+    "type": "local",
+    "path": "data/plantvillage_noapple/",
+    "num_classes": 34,
+    "train_size": 41036,
+    "test_size": 9586,
+    "domain": "multi_crop_disease",
+    "note": "ImageFolder, train/test split; 5,000 test images are subsampled for evaluation",
+    "source": "https://huggingface.co/datasets/mohanty/PlantVillage",
+    "revision": "9e97599868962bd0079b8db4b7f1efa9185fa1e7",
+    "subset": "color images of the 34 classes not used in DS1, author split lists splits/color_train.txt and splits/color_test.txt; 512 test images of 84 leaves that also occur in training are removed (leaf_grouping/leaf-map.json)",
+    "terms": "CC BY-SA 3.0 (dataset card)",
+    "prepare": "python scripts/download_plantvillage_noapple.py"
   },
   "DS6": {
     "name": "IP102 Insect Pests",

@@ -609,14 +609,14 @@ def run_experiment(dataset_id: str, method: str, resume: bool = True):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Sample efficiency experiment")
     parser.add_argument("--dataset", required=True,
-                        choices=["DS1", "DS2", "DS3", "DS4", "DS5", "DS6", "all"])
+                        choices=["DS1", "DS2", "DS3", "DS5", "DS6", "all"])
     parser.add_argument("--method", required=True,
                         choices=["M-CNN", "M-ViT", "M-CLIP", "all"])
     parser.add_argument("--no-resume", action="store_true",
                         help="Start fresh (ignore partial results)")
     args = parser.parse_args()
 
-    all_datasets = ["DS1", "DS2", "DS3", "DS4", "DS5", "DS6"]
+    all_datasets = ["DS1", "DS2", "DS3", "DS5", "DS6"]
     datasets = all_datasets if args.dataset == "all" else [args.dataset]
     methods = ["M-CNN", "M-ViT", "M-CLIP"] if args.method == "all" else [args.method]
 
