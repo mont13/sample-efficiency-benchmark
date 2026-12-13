@@ -10,17 +10,44 @@ Builds supplementary.md from
 Also prints how many dataset-budget cells have the same ranking of the three main pipelines by
 accuracy and by macro-F1 (used in Section 5.1 of the manuscript).
 
-Usage: see README.md (Reproducing tables, statistics and figures); then
+Usage: see README.md (Reproducing tables, statistics and figures); REV_RESULTS_DIR must point to results/revision. Then
   pandoc out/supp/supplementary.md --columns=250 -s -o supplementary.tex && pdflatex supplementary.tex
 """
 import argparse
 import json
+import os
 import re
 import statistics as st
 from pathlib import Path
 
 DATASETS = ["DS1", "DS2", "DS3", "DS5", "DS6"]
 PIPES = ["M-CNN", "M-ViT", "M-CLIP"]
+
+
+def hi_coverage():
+    """Datasets with complete fixed-epoch runs (both pipelines, ten seeds) at 50, 100 and all, read from the result files."""
+    rev = os.environ.get("REV_RESULTS_DIR")
+    if not rev:
+        raise SystemExit("set REV_RESULTS_DIR to results/revision")
+    have = {b: [] for b in ("50", "100", "all")}
+    for ds in DATASETS:
+        got = []
+        for m in ("M-CNN", "M-ViT"):
+            p = Path(rev) / f"fixed_epochs_hi_{ds}_{m}.json"
+            c = json.loads(p.read_text())["cells"] if p.exists() else {}
+            got.append({b for b in have if sum(k.startswith(f"{b}_seed") and "accuracy" in v for k, v in c.items()) == 10})
+        for b in got[0] & got[1]:
+            have[b].append(ds)
+    name = lambda d: "all datasets" if d == DATASETS else ", ".join(d[:-1]) + " and " + d[-1] if len(d) > 1 else "".join(d)
+    if have["50"] == have["100"] == have["all"]:
+        return f"budgets 50, 100 and all on {name(have['all'])}"
+    assert have["50"] == have["100"], have
+    return f"budgets 50 and 100 on {name(have['100'])} and the full training set on {name(have['all'])}"
+
+
+NOT_RUN = (" The fixed-epoch runs on the full training set of DS2 (16,768 images, ten seeds, two networks) were not run "
+           "because of their computing time.")
+EPOCH_DS = "DS1"
 BUDGETS = ["2", "5", "10", "20", "50", "100", "all"]
 
 
@@ -63,6 +90,8 @@ def main():
                     help="label=path/to/numbers.json, main-pipeline Friedman tests for dataset subsets")
     ap.add_argument("--former", default=None,
                     help="directory with main results of the datasets removed after the first version")
+    ap.add_argument("--before", default=None,
+                    help="directory with the DS1 and DS3 main results from before the corrections of their test data")
     ap.add_argument("--former-names", default="DS4=PlantDoc Synthetic (21 classes),DS5=PlantVillage augmented (38 classes)")
     a = ap.parse_args()
     out = Path(a.out)
@@ -93,7 +122,7 @@ def main():
           'Actually Need? A Cross-Method Sample Efficiency Benchmark"',
           "geometry: margin=2cm",
           "fontsize: 9pt",
-          # narrower tables: small font and padding in all long tables
+          # small font and padding in all long tables
           "header-includes:",
           "  - \\usepackage{etoolbox}",
           "  - \\AtBeginEnvironment{longtable}{\\footnotesize}",
@@ -106,21 +135,21 @@ def main():
           "- **M-CNN, M-ViT, M-CLIP**: the three pipelines of the main protocol (Section 3.2).",
           "- **M-CNN fixed, M-ViT fixed**: trained for a fixed 30 epochs without validation on all samples "
           "of the budget (budgets 2--20 on all datasets). **fixed+hi** denotes the same runs including "
-          "budgets 50, 100 and all on DS1, DS3 and DS5.",
+          f"{hi_coverage()}." + NOT_RUN,
           "- **fixed p85**: fixed 30 epochs on exactly the 85 % training part of the main protocol "
           "(budgets 10 and 20).",
-          "- **fixed e15, fixed e60**: M-CNN fixed with 15 or 60 epochs (DS1, budgets 2--20).",
+          f"- **fixed e15, fixed e60**: M-CNN fixed with 15 or 60 epochs ({EPOCH_DS}, budgets 2--20).",
           "- **EffNet-LR, ViT-LR, CLIP-LR**: identical L2-normalized logistic-regression probe on frozen "
           "EfficientNet-B0, ViT-B/16 and CLIP ViT-B/32 features with C = 1; **cvC**: C chosen by "
           "stratified k-fold cross-validation inside the training samples; **C0.1, C10, C100**: fixed C "
-          "(sensitivity only); **matched**: probe fitted on the same 85 % as M-CNN.",
+          "(sensitivity only); **matched**: probe fitted on the images M-CNN is trained on (all selected images at budgets 2 and 5, the 85 % training part from 10 upward).",
           "- In difference tables, each cell is the mean paired difference in percentage points "
           "(first minus second pipeline) and, in brackets, the number of seeds in which the first "
           "pipeline was more accurate. A dash means that the control was not run at that budget.",
           "- At full data every seed uses the same training images. On DS1, DS2, DS3 and DS6 the cross-validated probes and the "
           "C100 probes were therefore fitted once (seed 42); that single value is paired with every seed of the other pipeline "
           "in the difference tables and stands for all ten seeds in Table S32. On DS5 all ten seeds were fitted and gave the "
-          "same accuracy.", ""]
+          "same accuracy. These comparisons therefore do not include variation from the choice of the cross-validation folds.", ""]
 
     L += ["## Table S1. Macro-F1 of the main pipelines (mean ± standard deviation over ten seeds)", ""]
     L += ["| DS | Pipeline | " + " | ".join(BUDGETS) + " |", "|---|---|" + "---|" * len(BUDGETS)]
@@ -174,6 +203,30 @@ def main():
                                else f"{acc[0]:.3f}")
                 L.append(f"| former {ds} | {p} | " + " | ".join(row) + " |")
         L.append("")
+    if a.before:
+        n += 1
+        L += [f"## Table S{n}. DS1 and DS3 before and after the corrections of the test data: main pipelines "
+              "(mean ± standard deviation over ten seeds)", "",
+              "DS1: 178 of the 611 test images show 37 leaves that also occur in the training split; they were removed, "
+              "which leaves 433 test images. All removed images belong to the class healthy, whose share of the test split "
+              "fell from 286 of 611 (46.8 %) to 108 of 433 (24.9 %). DS3: the test split lacks one of the 28 training "
+              "classes and its class index had been built separately, so the labels of 20 of the 236 test images (two grape "
+              "classes) were shifted; all splits now share the index of the training split. Training images, seeds, per-class "
+              "subsamples and hyperparameters are the same before and after. M-CNN and M-ViT were retrained, so their "
+              "differences also contain variation between training runs. After the corrections macro-F1 is averaged over "
+              "the classes present in the test split; before, classes that occurred only in the predictions counted as "
+              "well.", ""]
+        for k, metric in enumerate(("Accuracy", "Macro-F1")):
+            L += [f"#### {metric}", "", "| DS | Pipeline | Test data | " + " | ".join(BUDGETS) + " |",
+                  "|---|---|---|" + "---|" * len(BUDGETS)]
+            for ds in ("DS1", "DS3"):
+                for p in PIPES:
+                    for label, src in (("before", cells(Path(a.before) / f"{ds}_{p}.json")), ("after", data[(ds, p)])):
+                        assert all(len(src[b]) == 10 for b in BUDGETS), (ds, p, label)
+                        v = {b: [x[k] for x in src[b]] for b in BUDGETS}
+                        L.append(f"| {ds} | {p} | {label} | "
+                                 + " | ".join(f"{st.mean(v[b]):.3f} ± {st.stdev(v[b]):.3f}" for b in BUDGETS) + " |")
+            L.append("")
     (out / "supplementary.md").write_text(fit_separators("\n".join(L)) + "\n")
     print("WROTE", out / "supplementary.md")
 

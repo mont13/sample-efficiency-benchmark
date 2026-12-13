@@ -138,7 +138,7 @@ if REV and REV.exists():
         "EffNet-LR cvC": lambda ds: rv(f"frozen_lr_{ds}_EffNet-LR_full_cvC.json"),
         "CLIP-LR cvC": lambda ds: rv(f"frozen_lr_{ds}_CLIP-LR_full_cvC.json"),
         "ViT-LR cvC": lambda ds: rv(f"frozen_lr_{ds}_ViT-LR_full_cvC.json"),
-        # fixed epochs: base (2..20 all datasets) merged with tag hi (50..all on DS1, DS3, DS5)
+        # fixed epochs: base (2..20) merged with tag hi (50..all; DS2 without all)
         "M-CNN fixed+hi": lambda ds: {**rv(f"fixed_epochs_{ds}_M-CNN.json"), **rv(f"fixed_epochs_hi_{ds}_M-CNN.json")},
         "M-ViT fixed+hi": lambda ds: {**rv(f"fixed_epochs_{ds}_M-ViT.json"), **rv(f"fixed_epochs_hi_{ds}_M-ViT.json")},
         "M-CNN fixed p85": lambda ds: rv(f"fixed_epochs_p85_{ds}_M-CNN.json"),

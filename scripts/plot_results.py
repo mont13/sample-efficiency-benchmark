@@ -156,9 +156,8 @@ def plot_efficiency_curves(data):
 
 
 def plot_elbow_vs_classes(data):
-    """Fig 2: Grouped bar chart — elbow points per dataset sorted by visual difficulty."""
-    # Datasets sorted by visual difficulty (Easy -> Hard)
-    ds_order = ["DS1", "DS5", "DS3", "DS2", "DS6"]
+    """Fig 2: Grouped bar chart of relative 90% attainment thresholds per dataset, in dataset-ID order."""
+    ds_order = ["DS1", "DS2", "DS3", "DS5", "DS6"]
     ds_labels = {
         "DS1": "DS1\nPlantVillage Apple\n(4 classes)",
         "DS5": "DS5\nPlantVillage\n(34 classes)",
@@ -193,26 +192,33 @@ def plot_elbow_vs_classes(data):
     x = np.arange(len(ds_order))
     width = 0.25
 
+    # A threshold not reached by 100 samples/class has no value: draw a hatched bar up to the largest tested
+    # budget (100) with an upward arrow and the label ">100" instead of an invented height.
     for i, method in enumerate(METHODS):
         vals = [elbows[ds][method] for ds in ds_order]
-        bars = ax.bar(x + i * width - width, vals, width,
+        heights = [100 if v > 100 else v for v in vals]
+        bars = ax.bar(x + i * width - width, heights, width,
                       label=LABELS[method], color=COLORS[method],
                       edgecolor="white", linewidth=0.5)
         for bar, val in zip(bars, vals):
-            label = ">100" if val > 100 else str(int(val))
-            ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 2,
-                    label, ha="center", va="bottom", fontsize=8, fontweight="bold")
-
-    ax.axhline(y=50, color="gray", linestyle="--", alpha=0.5, linewidth=1)
-    ax.text(0.5, 52, "50 samples/class", ha="center", va="bottom",
-            fontsize=8, color="gray")
+            if val > 100:
+                bar.set_hatch("///")
+                bar.set_alpha(0.55)
+                ax.annotate("", xy=(bar.get_x() + bar.get_width() / 2, 112),
+                            xytext=(bar.get_x() + bar.get_width() / 2, 101),
+                            arrowprops=dict(arrowstyle="->", color="black", lw=0.8))
+                ax.text(bar.get_x() + bar.get_width() / 2, 113, ">100",
+                        ha="center", va="bottom", fontsize=8, fontweight="bold")
+            else:
+                ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 2,
+                        str(int(val)), ha="center", va="bottom", fontsize=8, fontweight="bold")
 
     ax.set_ylabel("Samples per class for 90% of\nthe pipeline's own full-data accuracy", fontsize=10)
-    ax.set_title("Relative 90% attainment threshold vs. task complexity", fontsize=12, fontweight="bold")
+    ax.set_title("Relative 90% attainment threshold by dataset", fontsize=12, fontweight="bold")
     ax.set_xticks(x)
     ax.set_xticklabels([ds_labels[ds] for ds in ds_order], fontsize=8)
     ax.legend(fontsize=9, loc="upper left")
-    ax.set_ylim(0, 175)
+    ax.set_ylim(0, 125)
     ax.grid(axis="y", alpha=0.3)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
