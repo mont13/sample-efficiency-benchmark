@@ -7,5 +7,5 @@ CLIP-LR cvC budget all: C >= 10 in 14 of 14 runs
 DS1 full data: M-CNN acc 0.987 F1 0.988, M-ViT acc 0.982 F1 0.983, M-CLIP acc 0.956 F1 0.961
 DS2 full data: M-CNN acc 0.920 F1 0.899, M-ViT acc 0.817 F1 0.797, M-CLIP acc 0.805 F1 0.779
 DS3 full data: M-CNN acc 0.627 F1 0.613, M-ViT acc 0.577 F1 0.570, M-CLIP acc 0.600 F1 0.559
-DS5 full data: M-CNN acc 0.997 F1 0.996, M-ViT acc 0.983 F1 0.973, M-CLIP acc 0.954 F1 0.933
+DS5 full data: M-CNN acc 0.997 F1 0.996, M-ViT acc 0.983 F1 0.973, M-CLIP acc 0.954 F1 0.934
 DS6 full data: M-CNN acc 0.694 F1 0.616, M-ViT acc 0.626 F1 0.547, M-CLIP acc 0.567 F1 0.396

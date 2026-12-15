@@ -244,8 +244,9 @@ def main():
               "11 of 236 on DS3 and 1 of 5,000 on DS6. The retained sets have 1,861, 225 and 4,999 images. "
               "Both DS3 scores use the corrected map. Scores before exclusion can differ from Table S40 "
               "because the models were fitted again. The DS2 test set retains one internal pair. "
-              "No match occurred in the evaluated DS1 or reconstructed DS5 sample. Five matches on DS5 "
-              "were outside that sample.", "",
+              "No match occurred in the evaluated DS1 or reconstructed DS5 sample. Five further matches on DS5 "
+              "and one on DS6 fell outside the evaluated samples. We provide hashes and paired labels for "
+              "the 15 excluded images and hashes alone for the six other matches.", "",
               "Entries are means over the available fits, before / after exclusion. The full-data cvC and "
               "C100 probes each use one fit. A dash indicates a control outside the design. "
               "The full-data fixed-epoch control on DS2 was not run. For frozen probes, full denotes all "
