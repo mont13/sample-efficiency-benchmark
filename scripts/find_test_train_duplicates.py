@@ -62,6 +62,11 @@ def main():
                   "test_class": class_names[te_labels[p]] if te_labels[p] < len(class_names) else te_labels[p],
                   "train_indices": tr_pos[te[p]],
                   "train_classes": sorted({class_names[tr_labels[i]] for i in tr_pos[te[p]]})} for p in ev_hits]
+        if ds == "DS2":
+            original_train, original_test = train_hf["labels"], test_full["labels"]
+            for pair in pairs:
+                pair["validation_labels"] = [class_names[i] for i in original_test[pair["test_index_in_split"]]]
+                pair["train_labels"] = [[class_names[i] for i in original_train[j]] for j in pair["train_indices"]]
         within = Counter(te)
         excl[ds] = {"n_excluded_evaluated": len(ev_hits), "sha256": sorted({te[p] for p in ev_hits}),
                     "n_test_evaluated": len(te), "n_test_after_exclusion": len(te) - len(ev_hits),

@@ -15,12 +15,12 @@ All values are test accuracy or macro-F1, averaged over ten seeds (42, 101, 123,
 We computed summaries from per-seed scores stored to four decimal places and used decimal half-up rounding only for display. Recalculating scores from individual predictions can change the last digit shown.
 
 - **M-CNN, M-ViT, M-CLIP**: the three pipelines of the main protocol (Section 3.2).
-- **M-CNN fixed, M-ViT fixed**: trained for a fixed 30 epochs without validation on all samples of the budget (budgets 2--20 on all datasets). **fixed+hi** denotes the same runs including budgets 50 and 100 on all datasets and the full training set on DS1, DS3, DS5 and DS6. The fixed-epoch runs on the full training set of DS2 (16,768 images, ten seeds, two networks) were not run because of their computing time.
+- **M-CNN fixed, M-ViT fixed**: trained for a fixed 30 epochs without validation on all samples of the budget (budgets 2--20 on all datasets). **fixed+hi** denotes the same runs including budgets 50 and 100 on all datasets and the full training set on DS1, DS3, DS5 and DS6. We did not run the full-data fixed-epoch control on DS2.
 - **fixed p85**: fixed 30 epochs on the training subset of the main protocol, about 85% of the selected images (budgets 10 and 20).
 - **fixed e15, fixed e60**: M-CNN fixed with 15 or 60 epochs (DS1, budgets 2--20).
 - **EffNet-LR, ViT-LR, CLIP-LR**: identical L2-normalized logistic-regression probe on frozen EfficientNet-B0, ViT-B/16 and CLIP ViT-B/32 features with C = 1; **cvC**: C chosen by stratified k-fold cross-validation inside the training samples; **C0.1, C10, C100**: fixed C (sensitivity only); **matched**: probe fitted on the images M-CNN is trained on (all selected images at budgets 2 and 5, approximately 85% from 10 upward).
 - In difference tables, each cell is the mean paired difference in percentage points (first minus second pipeline) and, in brackets, the number of seeds in which the first pipeline was more accurate. A dash means that the control was not run at that budget.
-- At full data every seed uses the same training images. On DS1, DS2, DS3 and DS6 the cross-validated probes and the C100 probes were fitted once (seed 42). Tables S30 and S31 compare one fit against one fit at this budget. In comparisons with ten fits, the single probe serves as a fixed reference for all ten. Table S32 gives the actual number of fits in parentheses if fewer than ten. DS5 has ten recorded fits. A single cross-validation split gives no estimate of variation across folds.
+- At full data every seed uses the same training images. The ten M-CLIP records represent one deterministic fit. For fixed-C probes on all training images (including Tables S7–S17), a count out of ten records the repeated comparisons, not ten independent samples. On DS1, DS2, DS3 and DS6 the cross-validated probes and the C100 probes were fitted once (seed 42). Tables S30 and S31 compare one fit against one fit at this budget. In comparisons with ten fits, the single probe serves as a fixed reference for all ten. Table S32 gives the number of records in parentheses if fewer than ten. DS5 has ten records. A single cross-validation split gives no estimate of variation across folds.
 
 The inner validation sets and folds on DS1 and DS5 were split by image. Different views of the same leaf can occur on both sides of these internal splits.
 
@@ -758,4 +758,50 @@ Entries are means over the available fits, before / after exclusion. The full-da
 | ViT-LR C100 | 0.156 / 0.156 | 0.227 / 0.227 | 0.281 / 0.281 | 0.332 / 0.332 | 0.399 / 0.399 | 0.449 / 0.449 | 0.538 / 0.538 |
 | ViT-LR cvC | 0.129 / 0.129 | 0.226 / 0.226 | 0.279 / 0.279 | 0.331 / 0.331 | 0.399 / 0.399 | 0.449 / 0.449 | 0.552 / 0.552 |
 | ViT-LR matched | 0.124 / 0.124 | 0.161 / 0.161 | 0.191 / 0.191 | 0.243 / 0.243 | 0.312 / 0.312 | 0.364 / 0.364 | 0.434 / 0.434 |
+
+## Table S42. Test images with byte-identical training copies
+
+Each prefix gives the first 12 hexadecimal digits of the SHA-256 digest. The DS2 validation split served as the test set. Each of these DS2 images has exactly one label in each split. We counted duplicate groups within training but did not examine their labels or effects.
+
+| Dataset | SHA-256 prefix | Test class | Training class |
+|-------|--------------|--------------------------|-------------------------|
+| DS2 | 14e035e78a31 | rust | complex |
+| DS2 | 25b692debdb5 | rust | complex |
+| DS2 | 7923822ff809 | rust | complex |
+| DS3 | 07b9b0a3395d | Blueberry leaf | Blueberry leaf |
+| DS3 | ee3838e2249e | Corn Gray leaf spot | Corn leaf blight |
+| DS3 | 6e777d1b6829 | Corn leaf blight | Corn Gray leaf spot |
+| DS3 | 9120578a76fd | Corn leaf blight | Corn Gray leaf spot |
+| DS3 | 64c0f7b5701e | Potato leaf early blight | Potato leaf late blight |
+| DS3 | c53ad8d40c38 | Potato leaf late blight | Potato leaf early blight |
+| DS3 | a981ee59e5e1 | Potato leaf late blight | Potato leaf early blight |
+| DS3 | 9dd93b421749 | Potato leaf late blight | Potato leaf early blight |
+| DS3 | 93c989d85512 | Tomato Septoria leaf spot | Tomato Septoria leaf spot |
+| DS3 | e23a29c94b58 | Tomato leaf bacterial spot | Tomato Septoria leaf spot |
+| DS3 | 3c52144e19e9 | Tomato leaf yellow virus | Tomato leaf yellow virus |
+| DS6 | 84548d3ac0be | 92 | 92 |
+
+## Table S43. Fixed-epoch M-CNN minus tuned EffNet-LR on the same images
+
+Both methods use EfficientNet-B0 and all selected images. M-CNN uses the final weights after 30 epochs. EffNet-LR selects C by cross-validation. Entries give percentage points and seed wins. We show three decimals for nonzero differences below 0.05 points to preserve their sign.
+
+| DS | 2 | 5 | 10 | 20 | 50 | 100 | all |
+|---|-----------|------------|------------|------------|-------------|-------------|------------|
+| DS1 | +4.9 (9/10) | +4.6 (9/10) | +3.3 (8/10) | +2.8 (8/10) | +1.0 (7/10) | +1.4 (10/10) | +0.8 (9/10) |
+| DS2 | -2.9 (2/10) | -1.0 (3/10) | +2.9 (7/10) | +5.5 (10/10) | +12.3 (10/10) | +13.7 (10/10) | – |
+| DS3 | +1.0 (6/10) | +0.3 (3/10) | +2.3 (9/10) | +4.2 (8/10) | +6.6 (9/10) | +6.5 (9/10) | +6.7 (10/10) |
+| DS5 | +1.4 (7/10) | +5.1 (10/10) | +6.7 (10/10) | +6.6 (10/10) | +5.5 (10/10) | +4.6 (10/10) | +2.0 (10/10) |
+| DS6 | -7.0 (0/10) | -7.0 (0/10) | -6.8 (0/10) | -4.2 (0/10) | -1.6 (1/10) | -0.002 (4/10) | +7.0 (10/10) |
+
+## Table S44. Budgets reaching 90% of each protocol's own full-data accuracy
+
+Each pair gives the first tested cap for the main protocol and its control. The controls use 30 fixed epochs for M-CNN and M-ViT and cross-validation of C for CLIP. Above 100 means no tested cap reached the target. A dash marks an unavailable full-data reference. Training images per class are averages before subsampling or validation.
+
+| Dataset | Images per class | M-CNN | M-ViT | CLIP |
+|-------|----------------|-----------|-----------|-----------|
+| DS1 | 640.0 | 20 / 10 | 50 / 10 | 10 / 10 |
+| DS2 | 2794.7 | >100 / – | >100 / – | >100 / 100 |
+| DS3 | 83.6 | 50 / 50 | 50 / 50 | 50 / 50 |
+| DS5 | 1206.9 | 20 / 10 | 50 / 50 | 50 / 20 |
+| DS6 | 442.1 | >100 / >100 | >100 / >100 | >100 / >100 |
 

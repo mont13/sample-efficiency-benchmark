@@ -27,6 +27,14 @@
     ],
     "train_classes": [
      "complex"
+    ],
+    "validation_labels": [
+     "rust"
+    ],
+    "train_labels": [
+     [
+      "complex"
+     ]
     ]
    },
    {
@@ -39,6 +47,14 @@
     ],
     "train_classes": [
      "complex"
+    ],
+    "validation_labels": [
+     "rust"
+    ],
+    "train_labels": [
+     [
+      "complex"
+     ]
     ]
    },
    {
@@ -51,6 +67,14 @@
     ],
     "train_classes": [
      "complex"
+    ],
+    "validation_labels": [
+     "rust"
+    ],
+    "train_labels": [
+     [
+      "complex"
+     ]
     ]
    }
   ],

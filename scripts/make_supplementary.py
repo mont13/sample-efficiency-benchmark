@@ -49,8 +49,7 @@ def hi_coverage():
     return f"budgets 50 and 100 on {name(have['100'])} and the full training set on {name(have['all'])}"
 
 
-NOT_RUN = (" The fixed-epoch runs on the full training set of DS2 (16,768 images, ten seeds, two networks) were not run "
-           "because of their computing time.")
+NOT_RUN = " We did not run the full-data fixed-epoch control on DS2."
 EPOCH_DS = "DS1"
 BUDGETS = ["2", "5", "10", "20", "50", "100", "all"]
 
@@ -98,6 +97,7 @@ def main():
     ap.add_argument("--before", default=None,
                     help="directory with the DS1 and DS3 main results from before the corrections of their test data")
     ap.add_argument("--former-names", default="DS4=PlantDoc Synthetic (21 classes),DS5=PlantVillage augmented (38 classes)")
+    ap.add_argument("--report", default=Path(__file__).resolve().parents[1] / "configs/dup_report_20261214.json")
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -153,10 +153,12 @@ def main():
           "- In difference tables, each cell is the mean paired difference in percentage points "
           "(first minus second pipeline) and, in brackets, the number of seeds in which the first "
           "pipeline was more accurate. A dash means that the control was not run at that budget.",
-          "- At full data every seed uses the same training images. On DS1, DS2, DS3 and DS6 the cross-validated probes and the "
+          "- At full data every seed uses the same training images. The ten M-CLIP records represent one "
+          "deterministic fit. For fixed-C probes on all training images (including Tables S7–S17), "
+          "a count out of ten records the repeated comparisons, not ten independent samples. On DS1, DS2, DS3 and DS6 the cross-validated probes and the "
           "C100 probes were fitted once (seed 42). Tables S30 and S31 compare one fit against one fit at this budget. "
           "In comparisons with ten fits, the single probe serves as a fixed reference for all ten. Table S32 gives "
-          "the actual number of fits in parentheses if fewer than ten. DS5 has ten recorded fits. "
+          "the number of records in parentheses if fewer than ten. DS5 has ten records. "
           "A single cross-validation split gives no estimate of variation across folds.", "",
           "The inner validation sets and folds on DS1 and DS5 were split by image. Different views of the same "
           "leaf can occur on both sides of these internal splits.", ""]
@@ -278,6 +280,45 @@ def main():
                                             for m in (metric + "_full_test", metric)) if fits else "–")
                     L.append("| " + name + " | " + " | ".join(row) + " |")
                 L.append("")
+        report = json.loads(Path(a.report).read_text())
+        num = json.loads(Path(a.summary).with_name("numbers.json").read_text(), parse_float=Decimal)
+        L += ["## Table S42. Test images with byte-identical training copies", "",
+              "Each prefix gives the first 12 hexadecimal digits of the SHA-256 digest. The DS2 validation split "
+              "served as the test set. Each of these DS2 images has exactly one label in each split. "
+              "We counted duplicate groups within training but did not examine their labels or effects.", "",
+              "| Dataset | SHA-256 prefix | Test class | Training class |", "|---|---|---|---|"]
+        for d in DATASETS:
+            for q in report[d]["pairs"]:
+                L.append(f"| {d} | {q['sha256'][:12]} | {q['test_class']} | {', '.join(q['train_classes'])} |")
+        L += ["", "## Table S43. Fixed-epoch M-CNN minus tuned EffNet-LR on the same images", "",
+              "Both methods use EfficientNet-B0 and all selected images. M-CNN uses the final weights after "
+              "30 epochs. EffNet-LR selects C by cross-validation. Entries give percentage points and seed wins. "
+              "We show three decimals for nonzero differences below 0.05 points to preserve their sign.", "",
+              "| DS | " + " | ".join(BUDGETS) + " |", "|---|" + "---|" * len(BUDGETS)]
+        for d in DATASETS:
+            row = []
+            for b in BUDGETS:
+                v = num["protocol"][d]["fixed_vs_tuned_effnet"][b]
+                if v is None:
+                    row.append("–")
+                else:
+                    x = v["mean_pp"]
+                    digits = 3 if 0 < abs(x) < Decimal(".05") else 1
+                    row.append(f"{x:+.{digits}f} ({v['a_better']}/{v['n']})")
+            L.append("| " + d + " | " + " | ".join(row) + " |")
+        L += ["", "## Table S44. Budgets reaching 90% of each protocol's own full-data accuracy", "",
+              "Each pair gives the first tested cap for the main protocol and its control. "
+              "The controls use 30 fixed epochs for M-CNN and M-ViT and cross-validation of C for CLIP. "
+              "Above 100 means no tested cap reached the target. A dash marks an unavailable full-data reference. "
+              "Training images per class are averages before subsampling or validation.", "",
+              "| Dataset | Images per class | M-CNN | M-ViT | CLIP |", "|---|---|---|---|---|"]
+        for d in DATASETS:
+            v = num["protocol"][d]
+            row = [d, f"{Decimal(v['train_size']) / v['classes']:.1f}"]
+            for p, control in zip(("M-CNN","M-ViT","M-CLIP"), ("M-CNN fixed+hi","M-ViT fixed+hi","CLIP-LR cvC")):
+                row.append(num["thresholds"][f"{d}|{p}|90"] + " / " + (v["threshold90"][control] or "–"))
+            L.append("| " + " | ".join(row) + " |")
+        L.append("")
     (out / "supplementary.md").write_text(fit_separators("\n".join(L)) + "\n")
     print("WROTE", out / "supplementary.md")
 

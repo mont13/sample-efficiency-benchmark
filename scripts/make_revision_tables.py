@@ -170,6 +170,19 @@ if REV and REV.exists():
             return None
         return {"mean_pp": 100 * st.mean(d), "n": len(d), "a_better": int(sum(x > 0 for x in d))}
 
+    # Keep the original table numbers. Compare like-for-like budgets, with each
+    # control's own full-data score as the reference for the relative threshold.
+    extra = num["protocol"] = {}
+    for ds in DATASETS:
+        c = cells[ds]
+        fixed, tuned = "M-CNN fixed+hi", "EffNet-LR cvC"
+        extra[ds] = {
+            "threshold90": {p: threshold(c[p], 0.90) for p in (fixed, "M-ViT fixed+hi", "CLIP-LR cvC")},
+            "fixed_vs_tuned_effnet": {b: paired(ds, fixed, tuned, b) for b in BUDGETS},
+            "matched": {b: ms(scores(c["CLIP-LR matched"], b))[0] for b in BUDGETS},
+            "train_size": json.loads((MAIN / f"{ds}_M-CNN.json").read_text())["train_size"],
+            "classes": CLASSES[ds],
+        }
     comparisons = [
         ("CLIP-LR", "M-CLIP", "CLIP probes with the same default C = 1"),
         ("M-CLIP", "CLIP-LR matched", "hold-out effect for CLIP (full vs M-CNN training part)"),
