@@ -100,7 +100,7 @@ def main() -> int:
                     leaf_test_imgs[str(leaf)] += 1
 
     overlap = sorted(leaves["train"] & leaves["test"])
-    # The author split leaves 84 leaf ids (four "healthy" classes) in both splits according to leaf-map.json.
+    # The author split leaves 84 leaf ids (seven classes) in both splits according to leaf-map.json.
     # Remove those test images so that no known leaf is in train and test; the list is kept for the record.
     overlap_set = set(overlap)
     removed = []

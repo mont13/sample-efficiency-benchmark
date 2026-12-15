@@ -10,17 +10,17 @@ Research Question:
 
 Methods:
   M-CNN:  EfficientNet-B0 fine-tuning (baseline)
-  M-ViT:  ViT-B/16 + LoRA fine-tuning
+  M-ViT:  ViT-B/16 frozen encoder and linear head
   M-CLIP: CLIP ViT-B/32 linear probe
-  M-VLM:  Zero-shot VLM (no training data needed)
 
 Sample budgets (samples per class):
   [2, 5, 10, 20, 50, 100, ALL]
 
-Seeds: [42, 123, 456] for reproducibility.
+Ten seeds, listed in SEEDS below.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -42,11 +42,14 @@ from sklearn.metrics import accuracy_score, f1_score
 PROJECT_ROOT = Path(__file__).parent.parent
 RESULTS_DIR = Path(os.environ.get("SE_RESULTS_DIR", PROJECT_ROOT / "results" / "main_rerun"))
 CONFIG_PATH = PROJECT_ROOT / "configs" / "datasets.json"
+# Test images byte-identical to a training image of the same source (SHA-256 of the stored image bytes), excluded from
+# every evaluation (found by scripts/find_test_train_duplicates.py; 14. 12. 2026).
+EXCLUSIONS_PATH = PROJECT_ROOT / "configs" / "test_exclusions.json"
 
 HF_CACHE = os.environ.get("HF_HOME", str(PROJECT_ROOT / "data" / "hf_cache"))
 
 SAMPLES_PER_CLASS = [2, 5, 10, 20, 50, 100]  # + "all"
-SEEDS = [42, 123, 456, 789, 101, 202, 303, 404, 505, 606]  # ten seeds used in the paper
+SEEDS = [42, 123, 456, 789, 101, 202, 303, 404, 505, 606]
 SPLIT_SEED = 42  # Fixed test split across all runs
 IMG_SIZE = 224
 BATCH_SIZE = 32
@@ -66,9 +69,10 @@ def load_local_imagefolder(data_path: str):
 
     train_dir = Path(data_path) / "train"
     test_dir = Path(data_path) / "test"
+
     # One class map, defined by the training split and reused for the test split. A class may be missing from the
     # test split (DS3: 28 training classes, 27 in test); mapping each split separately would shift the labels of all
-    # classes sorted after the missing one.
+    # classes sorted after the missing one (fixed 12. 12. 2026).
     train_class_names = sorted(d.name for d in train_dir.iterdir() if d.is_dir())
     class_to_idx = {name: i for i, name in enumerate(train_class_names)}
 
@@ -99,14 +103,9 @@ def load_dataset_auto(dataset_id: str, cfg: dict):
     ds_type = cfg.get("type", "huggingface")
 
     if ds_type == "local":
-        # Try relative to the parent directory first, then to the repository root
-        data_path = PROJECT_ROOT.parent / cfg["path"]
-        if not data_path.exists():
-            data_path = PROJECT_ROOT / cfg["path"]
-        if not data_path.exists():
-            data_path = Path(cfg["path"])
-        if not data_path.exists():
-            raise FileNotFoundError(f"Local dataset not found: {cfg['path']} (tried {PROJECT_ROOT.parent / cfg['path']})")
+        data_path = PROJECT_ROOT / cfg["path"]
+        if not data_path.is_dir():
+            raise FileNotFoundError(data_path)
         return load_local_imagefolder(str(data_path))
 
     # HuggingFace dataset
@@ -360,6 +359,125 @@ def evaluate_model(model, test_loader):
     return acc, f1
 
 
+def predict_model(model, test_loader):
+    """Per-image predictions on the test loader (fixed order), as (y_true, y_pred) integer arrays."""
+    model = model.to(DEVICE)
+    model.eval()
+    all_preds, all_labels = [], []
+    with torch.no_grad():
+        for imgs, labels in test_loader:
+            out = model(imgs.to(DEVICE))
+            all_preds.extend(out.argmax(dim=1).cpu().numpy())
+            all_labels.extend(labels.numpy())
+    return np.asarray(all_labels, dtype=int), np.asarray(all_preds, dtype=int)
+
+
+# ---------------------------------------------------------------------------
+# Test images that also occur in the training split
+# ---------------------------------------------------------------------------
+
+def image_sha256(hf_split):
+    """SHA-256 of the stored bytes of every image of a split, in split order."""
+    from datasets import Image as HFImage
+    raw = hf_split.cast_column("image", HFImage(decode=False))
+    out = []
+    for i in range(len(raw)):
+        item = raw[i]["image"]
+        data = item.get("bytes")
+        if data is None:
+            with open(item["path"], "rb") as f:
+                data = f.read()
+        out.append(hashlib.sha256(data).hexdigest())
+    return out
+
+
+class TestSet:
+    """The evaluated test split and the positions kept after removing images that also occur in the training split."""
+
+    def __init__(self, dataset_id, test_hf, train_hf, class_names):
+        cfg = json.loads(CONFIG_PATH.read_text())[dataset_id]
+        if len(train_hf) != cfg["train_size"] or len(class_names) != cfg["num_classes"]:
+            raise ValueError(f"{dataset_id}: check the training split and class map")
+        with open(EXCLUSIONS_PATH) as f:
+            spec = json.load(f)[dataset_id]
+        self.sha256 = image_sha256(test_hf)
+        if len(self.sha256) != spec["n_test_evaluated"]:
+            raise ValueError(f"{dataset_id}: unexpected test size, check the preparation steps")
+        self.true = list(map(int, test_hf["label"]))
+        # A previous result must have the same ordered inputs, labels, class map and protocol.
+        h = hashlib.sha256()
+        for src in (Path(__file__), Path(__file__).with_name("run_revision_experiments.py")):
+            h.update(src.read_bytes())
+        h.update(json.dumps([cfg, spec, class_names, self.sha256, self.true,
+                             image_sha256(train_hf), list(map(int, train_hf["label"]))],
+                            sort_keys=True).encode())
+        self.signature = h.hexdigest()
+        excl = set(spec["sha256"])
+        self.keep = np.array([h not in excl for h in self.sha256])
+        self.excluded_positions = [int(i) for i in np.flatnonzero(~self.keep)]
+        expected = spec["n_excluded_evaluated"]
+        if len(self.excluded_positions) != expected:
+            raise RuntimeError(f"{dataset_id}: {len(self.excluded_positions)} test images match the exclusion list, "
+                               f"expected {expected} (different data or a stale cache)")
+        self.n_full = len(self.sha256)
+        self.n_clean = int(self.keep.sum())
+        self.labels = np.array(self.true)
+
+    def header(self):
+        return {"input_sha256": self.signature, "test_size": self.n_clean, "test_size_before_exclusion": self.n_full,
+                "test_excluded_positions": self.excluded_positions,
+                "test_excluded_sha256": [self.sha256[i] for i in self.excluded_positions],
+                "test_exclusion_rule": "test images byte-identical (SHA-256) to a training image are not evaluated"}
+
+    def score(self, y_true, y_pred):
+        """Accuracy and macro-F1 on the test set without the excluded images, and on the whole test split."""
+        y_true, y_pred = np.asarray(y_true, dtype=int), np.asarray(y_pred, dtype=int)
+        if len(y_true) != self.n_full:
+            raise RuntimeError(f"{len(y_true)} predictions for {self.n_full} test images")
+        if self.labels is None:
+            self.labels = y_true.copy()
+        elif not np.array_equal(self.labels, y_true):
+            raise RuntimeError("test labels differ between evaluations")
+        k = self.keep
+
+        def m(t, p):
+            return (round(float(accuracy_score(t, p)), 4),
+                    round(float(f1_score(t, p, average="macro", zero_division=0, labels=np.unique(t))), 4))
+        acc, f1 = m(y_true[k], y_pred[k])
+        acc_all, f1_all = m(y_true, y_pred)
+        return {"accuracy": acc, "f1_macro": f1, "accuracy_full_test": acc_all, "f1_macro_full_test": f1_all}
+
+
+class PredictionLog:
+    """Per-image test predictions of every cell, next to a result file (<result>.preds.json)."""
+
+    def __init__(self, result_path, testset, results):
+        self.path = Path(str(result_path)[:-len(".json")] + ".preds.json")
+        self.ts = testset
+        self.data = {"test_sha256": testset.sha256, "excluded_positions": testset.excluded_positions,
+                     "y_true": None, "cells": {}}
+        if results.get("input_sha256") != testset.signature:
+            raise ValueError("Inputs or protocol changed. Use a fresh output directory.")
+        completed = {k for k, v in results["cells"].items() if "accuracy" in v}
+        if completed:
+            with open(self.path) as f:
+                old = json.load(f)
+            if (old.get("test_sha256") != testset.sha256 or old.get("y_true") != testset.true
+                    or old.get("excluded_positions") != testset.excluded_positions
+                    or not completed.issubset(old["cells"])):
+                raise ValueError("Prediction log does not match the saved experiment")
+            self.data = old
+
+    def add(self, key, y_pred):
+        if self.data["y_true"] is None and self.ts.labels is not None:
+            self.data["y_true"] = [int(x) for x in self.ts.labels]
+        self.data["cells"][key] = [int(x) for x in y_pred]
+        tmp = self.path.with_name(self.path.name + ".tmp")
+        with open(tmp, "w") as f:
+            json.dump(self.data, f, separators=(",", ":"))
+        os.replace(tmp, self.path)
+
+
 # ---------------------------------------------------------------------------
 # CLIP linear probe (special pipeline)
 # ---------------------------------------------------------------------------
@@ -431,10 +549,7 @@ def run_clip_probe(train_hf, test_hf, class_names, n_per_class, seed,
     clf = LogisticRegression(max_iter=1000, C=1.0, random_state=seed)
     clf.fit(X_train, y_train)
     y_pred = clf.predict(X_test)
-
-    acc = accuracy_score(y_test, y_pred)
-    f1 = f1_score(y_test, y_pred, average="macro", zero_division=0, labels=np.unique(y_test))
-    return acc, f1
+    return y_test, y_pred
 
 
 # ---------------------------------------------------------------------------
@@ -467,6 +582,9 @@ def run_experiment(dataset_id: str, method: str, resume: bool = True):
         )
         test_hf = test_hf.select(test_idx)
         print(f"  Test subsampled to {len(test_hf)}")
+    testset = TestSet(dataset_id, test_hf, train_hf, class_names)
+    print(f"  Test images also in the training split, not evaluated: {testset.excluded_positions} "
+          f"({testset.n_clean} of {testset.n_full} evaluated)")
 
     # Results file (partial save for resume)
     result_path = RESULTS_DIR / f"{dataset_id}_{method}.json"
@@ -488,6 +606,8 @@ def run_experiment(dataset_id: str, method: str, resume: bool = True):
             "class_names": class_names,
             "cells": {},
         }
+        results.update(testset.header())
+    preds_log = PredictionLog(result_path, testset, results)
 
     # Budgets
     budgets = SAMPLES_PER_CLASS + ["all"]
@@ -513,9 +633,9 @@ def run_experiment(dataset_id: str, method: str, resume: bool = True):
 
             try:
                 if method == "M-CLIP":
-                    acc, f1 = run_clip_probe(train_hf, test_hf, class_names, budget, seed,
-                                             cache_key=dataset_id)
-                    if acc is None:
+                    y_true, y_pred = run_clip_probe(train_hf, test_hf, class_names, budget, seed,
+                                                    cache_key=dataset_id)
+                    if y_true is None:
                         print("    CLIP not available, skipping")
                         continue
                 else:
@@ -565,7 +685,7 @@ def run_experiment(dataset_id: str, method: str, resume: bool = True):
                         raise ValueError(f"Unknown method: {method}")
 
                     model, best_val_f1 = train_model(model, train_loader, val_loader, num_classes)
-                    acc, f1 = evaluate_model(model, test_loader)
+                    y_true, y_pred = predict_model(model, test_loader)
 
                     # Free GPU memory
                     del model
@@ -578,15 +698,17 @@ def run_experiment(dataset_id: str, method: str, resume: bool = True):
                 else:
                     n_train = len(tr_indices)
 
+                sc = testset.score(y_true, y_pred)
                 results["cells"][cell_key] = {
                     "budget": budget_str,
                     "seed": seed,
                     "n_train_samples": n_train,
-                    "accuracy": round(acc, 4),
-                    "f1_macro": round(f1, 4),
+                    **sc,
                     "time_s": round(elapsed, 1),
                 }
-                print(f"    acc={acc:.4f} f1={f1:.4f} n_train={n_train} time={elapsed:.0f}s")
+                preds_log.add(cell_key, y_pred)
+                print(f"    acc={sc['accuracy']:.4f} f1={sc['f1_macro']:.4f} (whole test split "
+                      f"{sc['accuracy_full_test']:.4f}) n_train={n_train} time={elapsed:.0f}s")
 
                 # Partial save after each cell
                 with open(result_path, "w") as f:

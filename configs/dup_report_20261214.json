@@ -1,0 +1,250 @@
+{
+ "DS1": {
+  "n_train": 2560,
+  "n_test_split": 433,
+  "n_test_evaluated": 433,
+  "pairs": [],
+  "label_conflicts": 0,
+  "classes_after_exclusion": 4,
+  "classes_in_test": 4,
+  "duplicate_groups_inside_evaluated_test": 0,
+  "images_in_such_groups": 0,
+  "duplicate_groups_inside_train": 5,
+  "test_classes_all": 4
+ },
+ "DS2": {
+  "n_train": 16768,
+  "n_test_split": 1864,
+  "n_test_evaluated": 1864,
+  "pairs": [
+   {
+    "test_position": 294,
+    "test_index_in_split": 294,
+    "sha256": "14e035e78a31a557eb1675d3fa2582850713cec4ff158a367b06b76370079d68",
+    "test_class": "rust",
+    "train_indices": [
+     2032
+    ],
+    "train_classes": [
+     "complex"
+    ]
+   },
+   {
+    "test_position": 1402,
+    "test_index_in_split": 1402,
+    "sha256": "25b692debdb52884419d5402373075cd9b234f58fdf4d9376b9856768e4d67d9",
+    "test_class": "rust",
+    "train_indices": [
+     7188
+    ],
+    "train_classes": [
+     "complex"
+    ]
+   },
+   {
+    "test_position": 1788,
+    "test_index_in_split": 1788,
+    "sha256": "7923822ff809102b575c8fe38b21b93463ef245acfde9ddb70839e6487a1b152",
+    "test_class": "rust",
+    "train_indices": [
+     2254
+    ],
+    "train_classes": [
+     "complex"
+    ]
+   }
+  ],
+  "label_conflicts": 3,
+  "classes_after_exclusion": 6,
+  "classes_in_test": 6,
+  "duplicate_groups_inside_evaluated_test": 1,
+  "images_in_such_groups": 2,
+  "duplicate_groups_inside_train": 23,
+  "test_classes_all": 6
+ },
+ "DS3": {
+  "n_train": 2342,
+  "n_test_split": 236,
+  "n_test_evaluated": 236,
+  "pairs": [
+   {
+    "test_position": 48,
+    "test_index_in_split": 48,
+    "sha256": "07b9b0a3395d6643e0033f5327c188305479c20a67b9e0081efec85139d63306",
+    "test_class": "Blueberry leaf",
+    "train_indices": [
+     425
+    ],
+    "train_classes": [
+     "Blueberry leaf"
+    ]
+   },
+   {
+    "test_position": 67,
+    "test_index_in_split": 67,
+    "sha256": "ee3838e2249e671b7b4510b0d3831f30882e2bcbf20c9c8c42ee8f4e1b95fcce",
+    "test_class": "Corn Gray leaf spot",
+    "train_indices": [
+     641
+    ],
+    "train_classes": [
+     "Corn leaf blight"
+    ]
+   },
+   {
+    "test_position": 78,
+    "test_index_in_split": 78,
+    "sha256": "6e777d1b6829140e66573f918c0f1681ca4cd2979859c37435c84977153ec223",
+    "test_class": "Corn leaf blight",
+    "train_indices": [
+     519
+    ],
+    "train_classes": [
+     "Corn Gray leaf spot"
+    ]
+   },
+   {
+    "test_position": 82,
+    "test_index_in_split": 82,
+    "sha256": "9120578a76fd8539da220def6e0609ebb2435decc7a9c34b949e46e86e794c8d",
+    "test_class": "Corn leaf blight",
+    "train_indices": [
+     552
+    ],
+    "train_classes": [
+     "Corn Gray leaf spot"
+    ]
+   },
+   {
+    "test_position": 103,
+    "test_index_in_split": 103,
+    "sha256": "64c0f7b5701e815769bad881c0834ffb3b58018233fc3af42c3a1b7968f86973",
+    "test_class": "Potato leaf early blight",
+    "train_indices": [
+     1122
+    ],
+    "train_classes": [
+     "Potato leaf late blight"
+    ]
+   },
+   {
+    "test_position": 110,
+    "test_index_in_split": 110,
+    "sha256": "c53ad8d40c38debfbc0b79a87d0f3649c20b933a65f5b78a6931f59d06aad498",
+    "test_class": "Potato leaf late blight",
+    "train_indices": [
+     971
+    ],
+    "train_classes": [
+     "Potato leaf early blight"
+    ]
+   },
+   {
+    "test_position": 113,
+    "test_index_in_split": 113,
+    "sha256": "a981ee59e5e1dcafd0d225f74369a05969200352c17743318c31987083ab6f4c",
+    "test_class": "Potato leaf late blight",
+    "train_indices": [
+     988
+    ],
+    "train_classes": [
+     "Potato leaf early blight"
+    ]
+   },
+   {
+    "test_position": 116,
+    "test_index_in_split": 116,
+    "sha256": "9dd93b4217495fbb725cfdded86d3dc5f98955c9616fff5323be1a00df17be8b",
+    "test_class": "Potato leaf late blight",
+    "train_indices": [
+     1043
+    ],
+    "train_classes": [
+     "Potato leaf early blight"
+    ]
+   },
+   {
+    "test_position": 165,
+    "test_index_in_split": 165,
+    "sha256": "93c989d8551209bf34d4002ee9fae48ddbf6ab66fc3c27466c0473bcc7c0a2b7",
+    "test_class": "Tomato Septoria leaf spot",
+    "train_indices": [
+     1709
+    ],
+    "train_classes": [
+     "Tomato Septoria leaf spot"
+    ]
+   },
+   {
+    "test_position": 182,
+    "test_index_in_split": 182,
+    "sha256": "e23a29c94b58aac28e92f57f95eb6f53e99c874323cb2b90ebd327085721574e",
+    "test_class": "Tomato leaf bacterial spot",
+    "train_indices": [
+     1760
+    ],
+    "train_classes": [
+     "Tomato Septoria leaf spot"
+    ]
+   },
+   {
+    "test_position": 209,
+    "test_index_in_split": 209,
+    "sha256": "3c52144e19e95cc3d4170407eaf729d0981b934615eaa183f7f5aa29d8ef265a",
+    "test_class": "Tomato leaf yellow virus",
+    "train_indices": [
+     2136
+    ],
+    "train_classes": [
+     "Tomato leaf yellow virus"
+    ]
+   }
+  ],
+  "label_conflicts": 8,
+  "classes_after_exclusion": 27,
+  "classes_in_test": 27,
+  "duplicate_groups_inside_evaluated_test": 0,
+  "images_in_such_groups": 0,
+  "duplicate_groups_inside_train": 1,
+  "test_classes_all": 27
+ },
+ "DS5": {
+  "n_train": 41036,
+  "n_test_split": 9586,
+  "n_test_evaluated": 5000,
+  "pairs": [],
+  "label_conflicts": 0,
+  "classes_after_exclusion": 34,
+  "classes_in_test": 34,
+  "duplicate_groups_inside_evaluated_test": 0,
+  "images_in_such_groups": 0,
+  "duplicate_groups_inside_train": 9,
+  "test_classes_all": 34
+ },
+ "DS6": {
+  "n_train": 45095,
+  "n_test_split": 22619,
+  "n_test_evaluated": 5000,
+  "pairs": [
+   {
+    "test_position": 3018,
+    "test_index_in_split": 19887,
+    "sha256": "84548d3ac0be8318a9fc56784d11e49a26a5c5cef49066e4ddae26da47d293f9",
+    "test_class": "92",
+    "train_indices": [
+     39291
+    ],
+    "train_classes": [
+     "92"
+    ]
+   }
+  ],
+  "label_conflicts": 0,
+  "classes_after_exclusion": 102,
+  "classes_in_test": 102,
+  "duplicate_groups_inside_evaluated_test": 0,
+  "images_in_such_groups": 0,
+  "duplicate_groups_inside_train": 3,
+  "test_classes_all": 102
+ }
+}

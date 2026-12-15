@@ -90,6 +90,7 @@ def main():
                     help="label=path/to/numbers.json, main-pipeline Friedman tests for dataset subsets")
     ap.add_argument("--former", default=None,
                     help="directory with main results of the datasets removed after the first version")
+    ap.add_argument("--mapped", help="main results after the class-map correction, before the exclusion study")
     ap.add_argument("--before", default=None,
                     help="directory with the DS1 and DS3 main results from before the corrections of their test data")
     ap.add_argument("--former-names", default="DS4=PlantDoc Synthetic (21 classes),DS5=PlantVillage augmented (38 classes)")
@@ -147,9 +148,12 @@ def main():
           "(first minus second pipeline) and, in brackets, the number of seeds in which the first "
           "pipeline was more accurate. A dash means that the control was not run at that budget.",
           "- At full data every seed uses the same training images. On DS1, DS2, DS3 and DS6 the cross-validated probes and the "
-          "C100 probes were therefore fitted once (seed 42); that single value is paired with every seed of the other pipeline "
-          "in the difference tables and stands for all ten seeds in Table S32. On DS5 all ten seeds were fitted and gave the "
-          "same accuracy. These comparisons therefore do not include variation from the choice of the cross-validation folds.", ""]
+          "C100 probes were fitted once (seed 42). Tables S30 and S31 compare one fit against one fit at this budget. "
+          "In comparisons with ten fits, the single probe serves as a fixed reference for all ten. Table S32 gives "
+          "the actual number of fits in parentheses if fewer than ten. DS5 has ten recorded fits. "
+          "A single cross-validation split gives no estimate of variation across folds.", "",
+          "The inner validation sets and folds on DS1 and DS5 were split by image. Different views of the same "
+          "leaf can occur on both sides of these internal splits.", ""]
 
     L += ["## Table S1. Macro-F1 of the main pipelines (mean ± standard deviation over ten seeds)", ""]
     L += ["| DS | Pipeline | " + " | ".join(BUDGETS) + " |", "|---|---|" + "---|" * len(BUDGETS)]
@@ -211,22 +215,62 @@ def main():
               "which leaves 433 test images. All removed images belong to the class healthy, whose share of the test split "
               "fell from 286 of 611 (46.8 %) to 108 of 433 (24.9 %). DS3: the test split lacks one of the 28 training "
               "classes and its class index had been built separately, so the labels of 20 of the 236 test images (two grape "
-              "classes) were shifted; all splits now share the index of the training split. Training images, seeds, per-class "
-              "subsamples and hyperparameters are the same before and after. M-CNN and M-ViT were retrained, so their "
-              "differences also contain variation between training runs. After the corrections macro-F1 is averaged over "
-              "the classes present in the test split; before, classes that occurred only in the predictions counted as "
-              "well.", ""]
+              "classes) were shifted. The corrected evaluation uses the training class map and averages macro-F1 over "
+              "classes present in the test set. Previously classes found only in predictions also counted. Both DS3 rows "
+              "use 236 images. The second row precedes the exclusions in Table S41. The sampling plan, seeds and "
+              "training settings were retained. Refitting networks and probes can also change the predictions, so the "
+              "differences in this table do not isolate the effect of relabeling.", ""]
         for k, metric in enumerate(("Accuracy", "Macro-F1")):
             L += [f"#### {metric}", "", "| DS | Pipeline | Test data | " + " | ".join(BUDGETS) + " |",
                   "|---|---|---|" + "---|" * len(BUDGETS)]
             for ds in ("DS1", "DS3"):
                 for p in PIPES:
-                    for label, src in (("before", cells(Path(a.before) / f"{ds}_{p}.json")), ("after", data[(ds, p)])):
+                    for label, src in (("before", cells(Path(a.before) / f"{ds}_{p}.json")), ("after", cells(Path(a.mapped) / f"{ds}_{p}.json") if ds == "DS3" and a.mapped else data[(ds, p)])):
                         assert all(len(src[b]) == 10 for b in BUDGETS), (ds, p, label)
                         v = {b: [x[k] for x in src[b]] for b in BUDGETS}
                         L.append(f"| {ds} | {p} | {label} | "
                                  + " | ".join(f"{st.mean(v[b]):.3f} ± {st.stdev(v[b]):.3f}" for b in BUDGETS) + " |")
             L.append("")
+    if a.mapped:
+        assert n == 40
+        L += ["## Table S41. Test scores before and after excluding exact matches with training images", "",
+              "Each pair uses the same predictions. SHA-256 comparisons removed 3 of 1,864 images on DS2, "
+              "11 of 236 on DS3 and 1 of 5,000 on DS6. The retained sets have 1,861, 225 and 4,999 images. "
+              "Both DS3 scores use the corrected map. Scores before exclusion can differ from Table S40 "
+              "because the models were fitted again. The DS2 test set retains one internal pair. "
+              "No match occurred in the evaluated DS1 or reconstructed DS5 sample. Five matches on DS5 "
+              "were outside that sample.", "",
+              "Entries are means over the available fits, before / after exclusion. The full-data cvC and "
+              "C100 probes each use one fit. A dash indicates a control outside the design. "
+              "The full-data fixed-epoch control on DS2 was not run. For frozen probes, full denotes all "
+              "selected training images at that budget and matched denotes the main training subset.", ""]
+        for ds in ("DS2", "DS3", "DS6"):
+            models = {}
+            for folder in (Path(a.main), Path(os.environ["REV_RESULTS_DIR"])):
+                for path in sorted(folder.glob(f"*{ds}_*.json")):
+                    if path.name.endswith(".preds.json"):
+                        continue
+                    d = json.loads(path.read_text())
+                    if d.get("experiment") == "frozen_lr":
+                        name = d["backbone"] + "-LR " + d["variant"].replace("full_", "")
+                    elif "experiment" in d:
+                        name = d["method"] + " " + ("p85" if d["tag"] == "p85" else "fixed")
+                    else:
+                        name = d["method"]
+                    dst = models.setdefault(name, {})
+                    assert not dst.keys() & d["cells"].keys(), path
+                    dst.update(d["cells"])
+            for metric, title in (("accuracy", "Accuracy"), ("f1_macro", "Macro-F1")):
+                L += [f"#### {ds}. {title}", "", "| Pipeline | " + " | ".join(BUDGETS) + " |",
+                      "|---|" + "---|" * len(BUDGETS)]
+                for name, result in models.items():
+                    row = []
+                    for b in BUDGETS:
+                        fits = [v for k, v in result.items() if k.startswith(b + "_seed")]
+                        row.append(" / ".join(f"{st.mean(v[m] for v in fits):.3f}"
+                                            for m in (metric + "_full_test", metric)) if fits else "–")
+                    L.append("| " + name + " | " + " | ".join(row) + " |")
+                L.append("")
     (out / "supplementary.md").write_text(fit_separators("\n".join(L)) + "\n")
     print("WROTE", out / "supplementary.md")
 

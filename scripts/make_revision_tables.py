@@ -7,6 +7,7 @@ ComSIS-2026-0791 revision: LaTeX tables and a plain summary from
   * revision experiments         (REV_RESULTS_DIR, files from run_revision_experiments.py)
 Output goes to OUT_DIR (tables_main.tex, tables_revision.tex, summary.md, numbers.json).
 """
+import statistics as st
 import json
 import os
 from pathlib import Path
@@ -37,11 +38,11 @@ def load(path):
 def scores(cells, budget, metric="accuracy"):
     v = [cells[f"{budget}_seed{s}"][metric] for s in SEEDS
          if f"{budget}_seed{s}" in cells and metric in cells[f"{budget}_seed{s}"]]
-    return v if len(v) == len(SEEDS) else None
+    return v if len(v) == len(SEEDS) or (budget == "all" and len(v) == 1) else None
 
 
 def ms(v):
-    return (float(np.mean(v)), float(np.std(v, ddof=1))) if v else (None, None)
+    return (float(st.mean(v)), float(np.std(v, ddof=1))) if v else (None, None)
 
 
 main = {ds: {m: load(MAIN / f"{ds}_{m}.json") for m in METHODS} for ds in DATASETS}
@@ -76,7 +77,7 @@ def threshold(cells, t):
         return None
     for b in ["2", "5", "10", "20", "50", "100"]:
         v = scores(cells, b)
-        if v is not None and np.mean(v) >= t * np.mean(full):
+        if v is not None and st.mean(v) >= t * st.mean(full):
             return b
     return ">100"
 
@@ -147,25 +148,26 @@ if REV and REV.exists():
         "M-CNN fixed e60": lambda ds: rv(f"fixed_epochs_e60_{ds}_M-CNN.json"),
     }
     cells = {ds: {**{m: main[ds][m] for m in METHODS}, **{k: f(ds) for k, f in variants.items()}} for ds in DATASETS}
-    # cross-validated / C100 probes were fitted at budget "all" only once (seed 42): all training images are used and the
-    # probe is deterministic given C, so that single value is used for every seed in paired comparisons and means
-    for ds in DATASETS:
-        for k, c in cells[ds].items():
-            if ("cvC" in k or "C100" in k) and "all_seed42" in c:
-                for sd in SEEDS:
-                    c.setdefault(f"all_seed{sd}", c["all_seed42"])
-
+    # Keep one fit as one record. Compare a single full-data reference against each
+    # available seed on the other side, or compare two single fits just once.
     def paired(ds, a, b, budget):
-        """mean(a-b) over common seeds, sign-consistency, n"""
-        ca, cb = cells[ds][a], cells[ds][b]
-        d = [ca[f"{budget}_seed{s}"]["accuracy"] - cb[f"{budget}_seed{s}"]["accuracy"] for s in SEEDS
-             if "accuracy" in ca.get(f"{budget}_seed{s}", {}) and "accuracy" in cb.get(f"{budget}_seed{s}", {})]
+        def values(name):
+            c = cells[ds][name]
+            return {s: c[f"{budget}_seed{s}"]["accuracy"] for s in SEEDS
+                    if "accuracy" in c.get(f"{budget}_seed{s}", {})}
+        x, y = values(a), values(b)
+        if budget == "all" and len(x) != len(y) and min(len(x), len(y)) == 1:
+            if len(x) == 1:
+                x = dict.fromkeys(y, x[42])
+            else:
+                y = dict.fromkeys(x, y[42])
+        d = [x[s] - y[s] for s in SEEDS if s in x and s in y]
         if not d:
             return None
         return {"mean_pp": 100 * float(np.mean(d)), "n": len(d), "a_better": int(sum(x > 0 for x in d))}
 
     comparisons = [
-        ("CLIP-LR", "M-CLIP", "check that CLIP-LR with C = 1 reproduces M-CLIP (within 0.1 points)"),
+        ("CLIP-LR", "M-CLIP", "CLIP probes with the same default C = 1"),
         ("M-CLIP", "CLIP-LR matched", "hold-out effect for CLIP (full vs M-CNN training part)"),
         ("M-CNN fixed", "M-CNN", "M-CNN: fixed 30 epochs on all budget samples vs main protocol"),
         ("M-ViT fixed", "M-ViT", "M-ViT: fixed 30 epochs on all budget samples vs main protocol"),
@@ -187,8 +189,8 @@ if REV and REV.exists():
         ("M-ViT fixed+hi", "M-CLIP", "M-ViT fixed epochs vs M-CLIP (main)"),
         ("M-CNN fixed+hi", "M-CNN", "M-CNN fixed epochs (including 50, 100 and all) vs main protocol"),
         ("M-ViT fixed+hi", "M-ViT", "M-ViT fixed epochs (including 50, 100 and all) vs main protocol"),
-        ("M-CNN fixed p85", "M-CNN", "M-CNN fixed epochs on the same 85% vs main protocol (early stopping effect)"),
-        ("M-CNN fixed", "M-CNN fixed p85", "M-CNN fixed epochs: all samples vs 85% (hold-out effect)"),
+        ("M-CNN fixed p85", "M-CNN", "M-CNN fixed epochs on the same 85% vs main protocol (final vs selected weights)"),
+        ("M-CNN fixed", "M-CNN fixed p85", "M-CNN fixed epochs: all samples vs 85% (training subset and number of updates)"),
         ("M-ViT fixed p85", "M-ViT", "M-ViT fixed epochs on the same 85% vs main protocol"),
         ("M-CNN fixed e15", "M-CNN fixed", "M-CNN 15 vs 30 epochs"),
         ("M-CNN fixed e60", "M-CNN fixed", "M-CNN 60 vs 30 epochs"),
@@ -217,14 +219,15 @@ if REV and REV.exists():
             row = []
             for bud in BUDGETS:
                 v = [c[f"{bud}_seed{s}"]["accuracy"] for s in SEEDS if "accuracy" in c.get(f"{bud}_seed{s}", {})]
-                row.append("–" if not v else f"{np.mean(v):.3f}" + ("" if len(v) == 10 else f" ({len(v)})"))
-                num["revision"][f"abs|{name}|{ds}|{bud}"] = (float(np.mean(v)), len(v)) if v else None
+                row.append("–" if not v else f"{st.mean(v):.3f}" + ("" if len(v) == 10 else f" ({len(v)})"))
+                num["revision"][f"abs|{name}|{ds}|{bud}"] = (float(st.mean(v)), len(v)) if v else None
             S.append(f"| {name} | " + " | ".join(row) + " |")
         chosen = cells[ds]["CLIP-LR cvC"]
         cs = {bud: sorted({chosen[k]["C"] for k in chosen if k.startswith(f"{bud}_seed") and "C" in chosen[k]}) for bud in BUDGETS}
         S.append(f"\nCLIP-LR cvC chosen C: " + "; ".join(f"{b}: {v}" for b, v in cs.items() if v))
 
     # Friedman across the three frozen backbones (identical protocol) and across all pipelines
+    num["control_friedman"] = {}
     for label, group in [("frozen+LR backbones", ["EffNet-LR", "ViT-LR", "CLIP-LR"]),
                          ("frozen+LR backbones, CV-chosen C", ["EffNet-LR cvC", "ViT-LR cvC", "CLIP-LR cvC"]),
                          ("fine-tune vs frozen EffNet + CLIP", ["M-CNN", "EffNet-LR", "CLIP-LR"]),
@@ -237,13 +240,15 @@ if REV and REV.exists():
                 r = [scores(cells[ds][g], bud) for g in group]
                 if None in r:
                     break
-                rows.append([np.mean(x) for x in r])
+                rows.append([st.mean(x) for x in r])
             if len(rows) < len(DATASETS):
                 S.append(f"- budget {bud}: not evaluated (these runs do not cover all datasets at this budget)")
                 continue
             mat = np.array(rows)
             chi, p = stats.friedmanchisquare(*mat.T)
             ranks = np.mean([stats.rankdata(-r) for r in mat], axis=0)
+            num["control_friedman"][f"{label}|{bud}"] = {"chi2": float(chi), "p": float(p),
+                "ranks": dict(zip(group, map(float, ranks)))}
             S.append(f"- budget {bud}: chi2={chi:.2f} p={p:.3f}; mean ranks " + ", ".join(f"{g} {k:.2f}" for g, k in zip(group, ranks)))
 
     # Supplementary LaTeX: accuracy mean for all variants at budgets 2..100, all
@@ -257,7 +262,7 @@ if REV and REV.exists():
             for bud in BUDGETS:
                 c = cells[ds][name]
                 v = [c[f"{bud}_seed{s}"]["accuracy"] for s in SEEDS if "accuracy" in c.get(f"{bud}_seed{s}", {})]
-                vals.append(f"{np.mean(v):.3f}" if v else "--")
+                vals.append(f"{st.mean(v):.3f}" if v else "--")
             T.append(f"{ds} & {name} & " + " & ".join(vals) + "\\\\")
         T.append("\\midrule")
     T += ["\\bottomrule", "\\end{longtable}"]
@@ -265,7 +270,7 @@ if REV and REV.exists():
     def mean_of(ds, name, bud):
         c = cells[ds][name]
         v = [c[f"{bud}_seed{s}"]["accuracy"] for s in SEEDS if "accuracy" in c.get(f"{bud}_seed{s}", {})]
-        return np.mean(v) if v else None
+        return st.mean(v) if v else None
     CTRL = ["M-CNN", "M-CNN fixed+hi", "EffNet-LR cvC", "M-CLIP", "CLIP-LR cvC"]
     T += ["", "% Table (tab:controls): accuracy, mean over 10 seeds; fixed = 30 epochs without validation; cvC = C by inner CV",
           "\\begin{tabular}{llccccc}", "\\toprule",
@@ -274,7 +279,7 @@ if REV and REV.exists():
         for bud in ["2", "10", "100"]:
             vals = [mean_of(ds, n, bud) for n in CTRL]
             best = max(v for v in vals if v is not None) if any(v is not None for v in vals) else None
-            fmt = [("--" if v is None else (f"\\textbf{{{v:.3f}}}" if abs(v - best) < 5e-4 else f"{v:.3f}")) for v in vals]
+            fmt = [("--" if v is None else (f"\\textbf{{{v:.3f}}}" if v == best else f"{v:.3f}")) for v in vals]
             T.append(f"{ds if bud == '2' else ''} & {bud} & " + " & ".join(fmt) + "\\\\")
         T.append("\\midrule" if ds != DATASETS[-1] else "\\bottomrule")
     T.append("\\end{tabular}")

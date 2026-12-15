@@ -1,0 +1,92 @@
+{
+ "rule": "a test image is not evaluated when its stored bytes (SHA-256) are identical to those of an image of the training split of the same source; positions refer to the evaluated test split",
+ "found_by": "scripts/find_test_train_duplicates.py",
+ "DS1": {
+  "n_excluded_evaluated": 0,
+  "sha256": [],
+  "n_test_evaluated": 433,
+  "n_test_after_exclusion": 433,
+  "n_test_split": 433,
+  "n_test_split_also_in_train": 0,
+  "test_split_sha256_also_in_train": []
+ },
+ "DS2": {
+  "n_excluded_evaluated": 3,
+  "sha256": [
+   "14e035e78a31a557eb1675d3fa2582850713cec4ff158a367b06b76370079d68",
+   "25b692debdb52884419d5402373075cd9b234f58fdf4d9376b9856768e4d67d9",
+   "7923822ff809102b575c8fe38b21b93463ef245acfde9ddb70839e6487a1b152"
+  ],
+  "n_test_evaluated": 1864,
+  "n_test_after_exclusion": 1861,
+  "n_test_split": 1864,
+  "n_test_split_also_in_train": 3,
+  "test_split_sha256_also_in_train": [
+   "14e035e78a31a557eb1675d3fa2582850713cec4ff158a367b06b76370079d68",
+   "25b692debdb52884419d5402373075cd9b234f58fdf4d9376b9856768e4d67d9",
+   "7923822ff809102b575c8fe38b21b93463ef245acfde9ddb70839e6487a1b152"
+  ]
+ },
+ "DS3": {
+  "n_excluded_evaluated": 11,
+  "sha256": [
+   "07b9b0a3395d6643e0033f5327c188305479c20a67b9e0081efec85139d63306",
+   "3c52144e19e95cc3d4170407eaf729d0981b934615eaa183f7f5aa29d8ef265a",
+   "64c0f7b5701e815769bad881c0834ffb3b58018233fc3af42c3a1b7968f86973",
+   "6e777d1b6829140e66573f918c0f1681ca4cd2979859c37435c84977153ec223",
+   "9120578a76fd8539da220def6e0609ebb2435decc7a9c34b949e46e86e794c8d",
+   "93c989d8551209bf34d4002ee9fae48ddbf6ab66fc3c27466c0473bcc7c0a2b7",
+   "9dd93b4217495fbb725cfdded86d3dc5f98955c9616fff5323be1a00df17be8b",
+   "a981ee59e5e1dcafd0d225f74369a05969200352c17743318c31987083ab6f4c",
+   "c53ad8d40c38debfbc0b79a87d0f3649c20b933a65f5b78a6931f59d06aad498",
+   "e23a29c94b58aac28e92f57f95eb6f53e99c874323cb2b90ebd327085721574e",
+   "ee3838e2249e671b7b4510b0d3831f30882e2bcbf20c9c8c42ee8f4e1b95fcce"
+  ],
+  "n_test_evaluated": 236,
+  "n_test_after_exclusion": 225,
+  "n_test_split": 236,
+  "n_test_split_also_in_train": 11,
+  "test_split_sha256_also_in_train": [
+   "07b9b0a3395d6643e0033f5327c188305479c20a67b9e0081efec85139d63306",
+   "3c52144e19e95cc3d4170407eaf729d0981b934615eaa183f7f5aa29d8ef265a",
+   "64c0f7b5701e815769bad881c0834ffb3b58018233fc3af42c3a1b7968f86973",
+   "6e777d1b6829140e66573f918c0f1681ca4cd2979859c37435c84977153ec223",
+   "9120578a76fd8539da220def6e0609ebb2435decc7a9c34b949e46e86e794c8d",
+   "93c989d8551209bf34d4002ee9fae48ddbf6ab66fc3c27466c0473bcc7c0a2b7",
+   "9dd93b4217495fbb725cfdded86d3dc5f98955c9616fff5323be1a00df17be8b",
+   "a981ee59e5e1dcafd0d225f74369a05969200352c17743318c31987083ab6f4c",
+   "c53ad8d40c38debfbc0b79a87d0f3649c20b933a65f5b78a6931f59d06aad498",
+   "e23a29c94b58aac28e92f57f95eb6f53e99c874323cb2b90ebd327085721574e",
+   "ee3838e2249e671b7b4510b0d3831f30882e2bcbf20c9c8c42ee8f4e1b95fcce"
+  ]
+ },
+ "DS5": {
+  "n_excluded_evaluated": 0,
+  "sha256": [],
+  "n_test_evaluated": 5000,
+  "n_test_after_exclusion": 5000,
+  "n_test_split": 9586,
+  "n_test_split_also_in_train": 5,
+  "test_split_sha256_also_in_train": [
+   "2a05a74db3a270ac0ec77c00ebe89a332eed589819435129cc3c29eb6e701eb2",
+   "2aeb7479e975df37dfb54aa7b403f57f2ad90b018c37809e572a2a932f55d2a7",
+   "32e9ffabaa054c19ae8df95e94fbd7a25105defdea1214eb5f8bd804ea9a7428",
+   "375eee7b5da77c7afdd73d089574bee3148d04cbe266ee070ee4774d26aca750",
+   "4913a3835e692530e507d542caccacc0d0a7b2fd708782cdec6236a1a0dbbcd6"
+  ]
+ },
+ "DS6": {
+  "n_excluded_evaluated": 1,
+  "sha256": [
+   "84548d3ac0be8318a9fc56784d11e49a26a5c5cef49066e4ddae26da47d293f9"
+  ],
+  "n_test_evaluated": 5000,
+  "n_test_after_exclusion": 4999,
+  "n_test_split": 22619,
+  "n_test_split_also_in_train": 2,
+  "test_split_sha256_also_in_train": [
+   "7a1683d7b65e63e92153e2c437b0078f93e8ed2853a2e12a824179ab2ab92502",
+   "84548d3ac0be8318a9fc56784d11e49a26a5c5cef49066e4ddae26da47d293f9"
+  ]
+ }
+}

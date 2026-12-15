@@ -12,7 +12,7 @@
     "revision": "9e97599868962bd0079b8db4b7f1efa9185fa1e7",
     "subset": "color images of the four Apple classes, author split lists splits/color_train.txt and splits/color_test.txt",
     "terms": "CC BY-SA 3.0 (dataset card)",
-    "prepare": "python scripts/download_plantvillage_apple.py"
+    "prepare": "python scripts/download_plantvillage_apple.py && python scripts/fix_ds1_leaf_overlap.py data/plantvillage_apple --apply"
   },
   "DS2": {
     "name": "Plant Pathology 2021",
@@ -21,6 +21,7 @@
     "num_classes": 6,
     "train_size": 16768,
     "test_size": 1864,
+    "evaluated_after_exclusion": 1861,
     "domain": "plant_pathology",
     "note": "Multi-label; the code uses the first annotated label (labels[0]) for single-label classification",
     "revision": "8b6720d26cb9bd76dd129d807e7ce8a8eeebcd19",
@@ -33,8 +34,9 @@
     "num_classes": 28,
     "train_size": 2342,
     "test_size": 236,
+    "evaluated_after_exclusion": 225,
     "domain": "multi_crop_disease",
-    "note": "28 classes in train/test split",
+    "note": "28 classes in training, 27 in test, with a shared class index",
     "source": "https://github.com/pratikkayal/PlantDoc-Dataset",
     "revision": "5467f6012d78d1c446145d5f582da6096f852ae8",
     "terms": "CC BY 4.0 (repository licence); images were collected from the web by the dataset authors",
@@ -62,6 +64,7 @@
     "num_classes": 102,
     "train_size": 45095,
     "test_size": 22619,
+    "evaluated_after_exclusion": 4999,
     "domain": "insect_pest",
     "note": "Fine-grained classification, variable image sizes",
     "revision": "5d1b759111eb34fb5925f68e62713c534d9a917e",

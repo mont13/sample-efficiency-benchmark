@@ -48,11 +48,10 @@ from sklearn.metrics import accuracy_score, f1_score  # noqa: E402
 from sklearn.model_selection import StratifiedShuffleSplit  # noqa: E402
 
 OUT_DIR = Path(os.environ.get("REV_OUT", rse.PROJECT_ROOT / "results" / "revision_rerun"))
-FEAT_DIR = Path(os.environ.get("REV_FEAT", "/tmp/rev_features"))
 SEEDS_ALL = [42, 123, 456, 101, 202, 303, 404, 505, 606, 789]
 BUDGETS_ALL = [2, 5, 10, 20, 50, 100, "all"]
 NUM_WORKERS = int(os.environ.get("REV_WORKERS", "8"))
-# Extra options from the environment (colon-separated lists, so that batch schedulers can pass them)
+# Extra options from the environment (colon-separated lists; PBS -v cannot carry commas)
 REV_EPOCHS = int(os.environ.get("REV_EPOCHS", str(rse.EPOCHS)))
 REV_PART = os.environ.get("REV_PART", "all")          # fixed_epochs: all | matched (M-CNN 85 % training part)
 REV_TAG = os.environ.get("REV_TAG", "")               # suffix for result files of extra runs
@@ -75,7 +74,10 @@ def load_data(dataset_id):
         _, test_idx = train_test_split(list(range(len(test_hf))), test_size=5000,
                                        random_state=rse.SPLIT_SEED, stratify=test_labels)
         test_hf = test_hf.select(test_idx)
-    return cfg, train_hf, test_hf, class_names
+    testset = rse.TestSet(dataset_id, test_hf, train_hf, class_names)
+    print(f"  test images also in the training split, not evaluated: {testset.excluded_positions} "
+          f"({testset.n_clean} of {testset.n_full})", flush=True)
+    return cfg, train_hf, test_hf, class_names, testset
 
 
 def budget_indices(train_hf, budget, seed):
@@ -99,7 +101,10 @@ def matched_split(train_labels_all, train_indices, seed):
 def open_results(path, header):
     if path.exists():
         with open(path) as f:
-            return json.load(f)
+            saved = json.load(f)
+        if any(saved.get(k) != v for k, v in header.items() if k != "test_size"):
+            raise ValueError(f"Incompatible experiment in {path}, use a different tag or directory")
+        return saved
     res = dict(header)
     res["cells"] = {}
     return res
@@ -144,7 +149,7 @@ def train_fixed(model, train_loader, epochs=REV_EPOCHS, lr=rse.LR):
 
 
 def run_fixed_epochs(dataset_id, methods, budgets, seeds):
-    cfg, train_hf, test_hf, class_names = load_data(dataset_id)
+    cfg, train_hf, test_hf, class_names, testset = load_data(dataset_id)
     num_classes = len(class_names)
     print(f"[fixed_epochs] {dataset_id}: classes={num_classes} train={len(train_hf)} test={len(test_hf)}", flush=True)
     test_loader = DataLoader(rse.HFImageDataset(test_hf, transform=rse.get_test_transform()),
@@ -160,8 +165,9 @@ def run_fixed_epochs(dataset_id, methods, budgets, seeds):
             "experiment": "fixed_epochs", "dataset": dataset_id, "method": method, "tag": REV_TAG,
             "protocol": f"train on {part_txt}, no validation, no early stopping, "
                         f"{REV_EPOCHS} epochs AdamW lr={rse.LR} wd=1e-4 cosine, final weights",
-            "num_classes": num_classes, "train_size": len(train_hf), "test_size": len(test_hf),
+            "num_classes": num_classes, "train_size": len(train_hf), **testset.header(),
         })
+        plog = rse.PredictionLog(path, testset, res)
         for budget in budgets:
             for seed in seeds:
                 key = f"{budget}_seed{seed}"
@@ -182,13 +188,15 @@ def run_fixed_epochs(dataset_id, methods, budgets, seeds):
                     else:
                         raise ValueError(f"unknown method {method}")
                     model = train_fixed(model, loader)
-                    acc, f1 = rse.evaluate_model(model, test_loader)
+                    y_true, y_pred = rse.predict_model(model, test_loader)
                     del model
                     torch.cuda.empty_cache()
+                    sc = testset.score(y_true, y_pred)
                     res["cells"][key] = {"budget": str(budget), "seed": seed, "n_train_samples": len(idx),
-                                         "accuracy": round(acc, 4), "f1_macro": round(f1, 4),
-                                         "time_s": round(time.time() - t0, 1)}
-                    print(f"  {dataset_id}/{method} b={budget} s={seed} acc={acc:.4f} f1={f1:.4f} n={len(idx)} "
+                                         **sc, "time_s": round(time.time() - t0, 1)}
+                    plog.add(key, y_pred)
+                    print(f"  {dataset_id}/{method} b={budget} s={seed} acc={sc['accuracy']:.4f} "
+                          f"f1={sc['f1_macro']:.4f} (whole test split {sc['accuracy_full_test']:.4f}) n={len(idx)} "
                           f"t={time.time()-t0:.0f}s", flush=True)
                 except Exception as e:  # keep going, record the error
                     import traceback
@@ -221,11 +229,7 @@ def _backbone(name):
 
 
 def features(dataset_id, name, train_hf, test_hf):
-    FEAT_DIR.mkdir(parents=True, exist_ok=True)
-    cache = FEAT_DIR / f"{dataset_id}_{name}.npz"
-    if cache.exists():
-        z = np.load(cache)
-        return z["Xtr"], z["ytr"], z["Xte"], z["yte"]
+    # Compute once per invocation and share across variants in memory.
     model, tf, fn = _backbone(name)
     model = model.to(rse.DEVICE).eval()
 
@@ -246,9 +250,6 @@ def features(dataset_id, name, train_hf, test_hf):
     Xte, yte = extract(test_hf)
     del model
     torch.cuda.empty_cache()
-    tmp = cache.with_name(f"{cache.stem}.{os.getpid()}.tmp.npz")
-    np.savez(tmp, Xtr=Xtr, ytr=ytr, Xte=Xte, yte=yte)
-    os.replace(tmp, cache)
     print(f"  [feat] {dataset_id}/{name}: train={Xtr.shape} test={Xte.shape} t={time.time()-t0:.0f}s", flush=True)
     return Xtr, ytr, Xte, yte
 
@@ -271,7 +272,7 @@ def choose_c_cv(X, y, seed):
 
 
 def run_frozen_lr(dataset_id, backbones, budgets, seeds):
-    cfg, train_hf, test_hf, class_names = load_data(dataset_id)
+    cfg, train_hf, test_hf, class_names, testset = load_data(dataset_id)
     labels_all = list(train_hf["label"])
     print(f"[frozen_lr] {dataset_id}: classes={len(class_names)} train={len(train_hf)} test={len(test_hf)}", flush=True)
     for name in backbones:
@@ -292,8 +293,9 @@ def run_frozen_lr(dataset_id, backbones, budgets, seeds):
                             + ("fit on all budget samples" if variant.startswith("full")
                                else "fit on the M-CNN/M-ViT training part (15% stratified hold-out removed, "
                                     "fallback = all samples when the hold-out cannot cover all classes)"),
-                "num_classes": len(class_names), "train_size": len(train_hf), "test_size": len(test_hf),
+                "num_classes": len(class_names), "train_size": len(train_hf), **testset.header(),
             })
+            plog = rse.PredictionLog(path, testset, res)
             for budget in budgets:
                 for seed in (REV_ALL_SEEDS if (budget == "all" and REV_ALL_SEEDS) else seeds):
                     key = f"{budget}_seed{seed}"
@@ -311,14 +313,14 @@ def run_frozen_lr(dataset_id, backbones, budgets, seeds):
                         clf = LogisticRegression(max_iter=1000, C=chosen, random_state=seed)
                         clf.fit(Xtr[idx], ytr[idx])
                         pred = clf.predict(Xte)
-                        acc = accuracy_score(yte, pred)
-                        f1 = f1_score(yte, pred, average="macro", zero_division=0, labels=np.unique(yte))
+                        sc = testset.score(yte, pred)
                         res["cells"][key] = {"budget": str(budget), "seed": seed, "n_train_samples": len(idx),
-                                             "split": split, "C": chosen,
-                                             "accuracy": round(acc, 4), "f1_macro": round(f1, 4),
+                                             "split": split, "C": chosen, **sc,
                                              "time_s": round(time.time() - t0, 1)}
-                        print(f"  {dataset_id}/{name}-LR/{variant} b={budget} s={seed} acc={acc:.4f} "
-                              f"f1={f1:.4f} n={len(idx)} {split}", flush=True)
+                        plog.add(key, pred)
+                        print(f"  {dataset_id}/{name}-LR/{variant} b={budget} s={seed} acc={sc['accuracy']:.4f} "
+                              f"f1={sc['f1_macro']:.4f} (whole test split {sc['accuracy_full_test']:.4f}) "
+                              f"n={len(idx)} {split}", flush=True)
                     except Exception as e:
                         import traceback
                         traceback.print_exc()
@@ -346,6 +348,10 @@ if __name__ == "__main__":
         a.budgets = os.environ["REV_BUDGETS"].replace(":", ",")
     print(f"device={rse.DEVICE} torch={torch.__version__} out={OUT_DIR}", flush=True)
     if a.exp == "fixed_epochs":
+        if REV_PART not in ("matched", "all") or (REV_PART == "matched") != (REV_TAG == "p85"):
+            ap.error("Use REV_PART=matched with REV_TAG=p85 only, or all without p85")
+        if REV_EPOCHS != 30 and REV_TAG != f"e{REV_EPOCHS}":
+            ap.error("Set REV_TAG=e<number of epochs> for non-default epoch counts")
         run_fixed_epochs(a.dataset, a.methods.split(","), parse_budgets(a.budgets or "2,5,10,20"), seeds)
     else:
         run_frozen_lr(a.dataset, a.backbones.split(","), parse_budgets(a.budgets or "2,5,10,20,50,100,all"), seeds)

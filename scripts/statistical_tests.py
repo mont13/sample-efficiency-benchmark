@@ -2,7 +2,7 @@
 # Author: Miroslav Jaroš, Mendel University in Brno
 # SPDX-License-Identifier: MIT
 """
-Statistical analysis for the Sample Efficiency article.
+Historical three-seed analysis only. Use make_revision_tables.py for the revised paper.
 
 Performs:
 1. Friedman test + Nemenyi post-hoc across methods per budget level
