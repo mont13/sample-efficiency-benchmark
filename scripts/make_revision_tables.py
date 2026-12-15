@@ -9,11 +9,15 @@ Output goes to OUT_DIR (tables_main.tex, tables_revision.tex, summary.md, number
 """
 import statistics as st
 import json
+from decimal import Decimal, ROUND_HALF_UP, getcontext
 import os
 from pathlib import Path
 
 import numpy as np
 from scipy import stats
+
+# Keep per-seed scores decimal through aggregation and round only for display.
+getcontext().rounding = ROUND_HALF_UP
 
 MAIN = Path(os.environ["SE_RESULTS_DIR"])
 REV = Path(os.environ["REV_RESULTS_DIR"]) if os.environ.get("REV_RESULTS_DIR") else None
@@ -23,7 +27,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 # SE_DATASETS selects a subset, e.g. "DS2,DS3,DS5,DS6" for the Friedman tests without DS1
 DATASETS = os.environ.get("SE_DATASETS", "DS1,DS2,DS3,DS5,DS6").split(",")
 NAMES = {"DS1": "PlantVillage Apple", "DS2": "Plant Pathology 2021", "DS3": "PlantDoc Real",
-         "DS5": "PlantVillage (34 cl.)", "DS6": "IP102 Insect Pests"}
+         "DS5": "PlantVillage (34 cl.)", "DS6": "Insect Pests (HF)"}
 CLASSES = {"DS1": 4, "DS2": 6, "DS3": 28, "DS5": 34, "DS6": 102}
 
 METHODS = ["M-CNN", "M-ViT", "M-CLIP"]
@@ -32,7 +36,7 @@ SEEDS = [42, 123, 456, 789, 101, 202, 303, 404, 505, 606]
 
 
 def load(path):
-    return json.load(open(path))["cells"] if path.exists() else {}
+    return json.load(open(path), parse_float=Decimal)["cells"] if path.exists() else {}
 
 
 def scores(cells, budget, metric="accuracy"):
@@ -42,7 +46,7 @@ def scores(cells, budget, metric="accuracy"):
 
 
 def ms(v):
-    return (float(st.mean(v)), float(np.std(v, ddof=1))) if v else (None, None)
+    return (st.mean(v), st.stdev(v) if len(v) > 1 else None) if v else (None, None)
 
 
 main = {ds: {m: load(MAIN / f"{ds}_{m}.json") for m in METHODS} for ds in DATASETS}
@@ -59,7 +63,7 @@ for b in BUDGETS:
     rows = [r for r in rows if None not in r]
     if len(rows) < 3:
         continue
-    mat = np.array(rows)
+    mat = np.array(rows, dtype=float)
     chi, p = stats.friedmanchisquare(*mat.T)
     ranks = np.mean([stats.rankdata(-r) for r in mat], axis=0)
     res = {"n": len(rows), "chi2": float(chi), "p": float(p), "ranks": dict(zip(METHODS, map(float, ranks)))}
@@ -77,7 +81,7 @@ def threshold(cells, t):
         return None
     for b in ["2", "5", "10", "20", "50", "100"]:
         v = scores(cells, b)
-        if v is not None and st.mean(v) >= t * st.mean(full):
+        if v is not None and st.mean(v) >= Decimal(str(t)) * st.mean(full):
             return b
     return ">100"
 
@@ -108,9 +112,9 @@ for ds in DATASETS:
     L.append(f"{ds} {NAMES[ds]} & {CLASSES[ds]} & " + " & ".join(f"${v[0]:.3f} \\pm {v[1]:.3f}$" for v in vals) + f" & {best}\\\\")
 L.append("\n% Friedman (datasets as blocks, mean over 10 seeds)")
 for b, r in num["friedman"].items():
-    s = f"% budget {b}: n={r['n']} chi2={r['chi2']:.2f} p={r['p']:.3f} ranks " + ", ".join(f"{k} {v:.2f}" for k, v in r["ranks"].items())
+    s = f"% budget {b}: n={r['n']} chi2={Decimal(str(r['chi2'])):.2f} p={Decimal(str(r['p'])):.3f} ranks " + ", ".join(f"{k} {Decimal(str(v)):.2f}" for k, v in r["ranks"].items())
     if "nemenyi" in r:
-        s += " | Nemenyi " + ", ".join(f"{k} p={v:.3f}" for k, v in r["nemenyi"].items())
+        s += " | Nemenyi " + ", ".join(f"{k} p={Decimal(str(v)):.3f}" for k, v in r["nemenyi"].items())
     L.append(s)
 (OUT / "tables_main.tex").write_text("\n".join(L) + "\n")
 
@@ -164,7 +168,7 @@ if REV and REV.exists():
         d = [x[s] - y[s] for s in SEEDS if s in x and s in y]
         if not d:
             return None
-        return {"mean_pp": 100 * float(np.mean(d)), "n": len(d), "a_better": int(sum(x > 0 for x in d))}
+        return {"mean_pp": 100 * st.mean(d), "n": len(d), "a_better": int(sum(x > 0 for x in d))}
 
     comparisons = [
         ("CLIP-LR", "M-CLIP", "CLIP probes with the same default C = 1"),
@@ -189,9 +193,9 @@ if REV and REV.exists():
         ("M-ViT fixed+hi", "M-CLIP", "M-ViT fixed epochs vs M-CLIP (main)"),
         ("M-CNN fixed+hi", "M-CNN", "M-CNN fixed epochs (including 50, 100 and all) vs main protocol"),
         ("M-ViT fixed+hi", "M-ViT", "M-ViT fixed epochs (including 50, 100 and all) vs main protocol"),
-        ("M-CNN fixed p85", "M-CNN", "M-CNN fixed epochs on the same 85% vs main protocol (final vs selected weights)"),
-        ("M-CNN fixed", "M-CNN fixed p85", "M-CNN fixed epochs: all samples vs 85% (training subset and number of updates)"),
-        ("M-ViT fixed p85", "M-ViT", "M-ViT fixed epochs on the same 85% vs main protocol"),
+        ("M-CNN fixed p85", "M-CNN", "M-CNN fixed epochs on the same training subset vs main protocol (final vs selected weights)"),
+        ("M-CNN fixed", "M-CNN fixed p85", "M-CNN fixed epochs: all samples vs the main subset (training subset and number of updates)"),
+        ("M-ViT fixed p85", "M-ViT", "M-ViT fixed epochs on the same training subset vs main protocol"),
         ("M-CNN fixed e15", "M-CNN fixed", "M-CNN 15 vs 30 epochs"),
         ("M-CNN fixed e60", "M-CNN fixed", "M-CNN 60 vs 30 epochs"),
         ("M-CNN", "EffNet-LR cvC", "adaptation with CV-chosen C for the frozen probe"),
@@ -220,10 +224,10 @@ if REV and REV.exists():
             for bud in BUDGETS:
                 v = [c[f"{bud}_seed{s}"]["accuracy"] for s in SEEDS if "accuracy" in c.get(f"{bud}_seed{s}", {})]
                 row.append("–" if not v else f"{st.mean(v):.3f}" + ("" if len(v) == 10 else f" ({len(v)})"))
-                num["revision"][f"abs|{name}|{ds}|{bud}"] = (float(st.mean(v)), len(v)) if v else None
+                num["revision"][f"abs|{name}|{ds}|{bud}"] = (st.mean(v), len(v)) if v else None
             S.append(f"| {name} | " + " | ".join(row) + " |")
         chosen = cells[ds]["CLIP-LR cvC"]
-        cs = {bud: sorted({chosen[k]["C"] for k in chosen if k.startswith(f"{bud}_seed") and "C" in chosen[k]}) for bud in BUDGETS}
+        cs = {bud: sorted({float(chosen[k]["C"]) for k in chosen if k.startswith(f"{bud}_seed") and "C" in chosen[k]}) for bud in BUDGETS}
         S.append(f"\nCLIP-LR cvC chosen C: " + "; ".join(f"{b}: {v}" for b, v in cs.items() if v))
 
     # Friedman across the three frozen backbones (identical protocol) and across all pipelines
@@ -244,12 +248,12 @@ if REV and REV.exists():
             if len(rows) < len(DATASETS):
                 S.append(f"- budget {bud}: not evaluated (these runs do not cover all datasets at this budget)")
                 continue
-            mat = np.array(rows)
+            mat = np.array(rows, dtype=float)
             chi, p = stats.friedmanchisquare(*mat.T)
             ranks = np.mean([stats.rankdata(-r) for r in mat], axis=0)
             num["control_friedman"][f"{label}|{bud}"] = {"chi2": float(chi), "p": float(p),
                 "ranks": dict(zip(group, map(float, ranks)))}
-            S.append(f"- budget {bud}: chi2={chi:.2f} p={p:.3f}; mean ranks " + ", ".join(f"{g} {k:.2f}" for g, k in zip(group, ranks)))
+            S.append(f"- budget {bud}: chi2={Decimal(str(chi)):.2f} p={Decimal(str(p)):.3f}; mean ranks " + ", ".join(f"{g} {Decimal(str(k)):.2f}" for g, k in zip(group, ranks)))
 
     # Supplementary LaTeX: accuracy mean for all variants at budgets 2..100, all
     T = ["% Supplementary table: accuracy (mean over seeds) for all pipelines and controls",
@@ -279,13 +283,13 @@ if REV and REV.exists():
         for bud in ["2", "10", "100"]:
             vals = [mean_of(ds, n, bud) for n in CTRL]
             best = max(v for v in vals if v is not None) if any(v is not None for v in vals) else None
-            fmt = [("--" if v is None else (f"\\textbf{{{v:.3f}}}" if v == best else f"{v:.3f}")) for v in vals]
+            fmt = [("--" if v is None else (f"\\textbf{{{Decimal(str(v)):.3f}}}" if v == best else f"{Decimal(str(v)):.3f}")) for v in vals]
             T.append(f"{ds if bud == '2' else ''} & {bud} & " + " & ".join(fmt) + "\\\\")
         T.append("\\midrule" if ds != DATASETS[-1] else "\\bottomrule")
     T.append("\\end{tabular}")
     (OUT / "tables_revision.tex").write_text("\n".join(T) + "\n")
 
 (OUT / "summary.md").write_text("\n".join(S) + "\n")
-json.dump(num, open(OUT / "numbers.json", "w"), indent=1)
+json.dump(num, open(OUT / "numbers.json", "w"), indent=1, default=float)
 print((OUT / "tables_main.tex").read_text())
 print("\n".join(S))

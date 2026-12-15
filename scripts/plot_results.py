@@ -11,7 +11,9 @@ Produces:
   - Table 3: Accuracy at 10 samples/class
 """
 
+import statistics as st
 import json
+from decimal import Decimal, ROUND_HALF_UP, getcontext
 import os
 import sys
 from pathlib import Path
@@ -20,6 +22,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+
+# Keep per-seed scores decimal through aggregation and round only for display.
+getcontext().rounding = ROUND_HALF_UP
 
 RESULTS_DIR = Path(os.environ.get("SE_RESULTS_DIR", Path(__file__).parent.parent / "results"))
 PLOTS_DIR = Path(os.environ.get("SE_PLOTS_DIR", Path(__file__).parent.parent / "article" / "figures"))
@@ -38,7 +43,7 @@ DS_NAMES = {
     "DS2": "Plant Pathology 2021\n(6 cls)",
     "DS3": "PlantDoc Real\n(28 cls)",
     "DS5": "PlantVillage\n(34 cls)",
-    "DS6": "IP102 Insect Pests\n(102 cls)",
+    "DS6": "Insect Pests (HF)\n(102 cls)",
 }
 
 DS_CLASSES = {"DS1": 4, "DS2": 6, "DS3": 28, "DS5": 34, "DS6": 102}
@@ -53,7 +58,7 @@ def load_results():
             fpath = RESULTS_DIR / f"{ds}_{method}.json"
             if fpath.exists():
                 with open(fpath) as f:
-                    data[ds][method] = json.load(f)
+                    data[ds][method] = json.load(f, parse_float=Decimal)
             else:
                 data[ds][method] = None
     return data
@@ -83,8 +88,8 @@ def extract_curve(result_json, metric="accuracy"):
     for b in [str(x) for x in BUDGETS] + ["all"]:
         if b in budget_vals and len(budget_vals[b]) > 0:
             budgets_sorted.append(b)
-            means.append(np.mean(budget_vals[b]))
-            stds.append(np.std(budget_vals[b], ddof=1) if len(budget_vals[b]) > 1 else 0.0)  # sample SD, as in the tables
+            means.append(st.mean(budget_vals[b]))
+            stds.append(st.stdev(budget_vals[b]) if len(budget_vals[b]) > 1 else 0.0)  # sample SD, as in the tables
 
     return budgets_sorted, means, stds
 
@@ -113,8 +118,8 @@ def plot_efficiency_curves(data):
 
             x_labels = budgets
             x_pos = list(range(len(x_labels)))
-            means_arr = np.array(means)
-            stds_arr = np.array(stds)
+            means_arr = np.array(means, dtype=float)
+            stds_arr = np.array(stds, dtype=float)
 
             ax.plot(x_pos, means_arr, marker=MARKERS[method], color=COLORS[method],
                     label=LABELS[method], linewidth=2, markersize=6)
@@ -163,7 +168,7 @@ def plot_elbow_vs_classes(data):
         "DS5": "DS5\nPlantVillage\n(34 classes)",
         "DS3": "DS3\nPlantDoc Real\n(28 classes)",
         "DS2": "DS2\nPlant Path. 2021\n(6 classes)",
-        "DS6": "DS6\nIP102 Insects\n(102 classes)",
+        "DS6": "DS6\nInsect Pests (HF)\n(102 classes)",
     }
     ds_order = [d for d in ds_order if d in DATASETS]
     SENTINEL = 150  # visual height for ">100"
@@ -178,7 +183,7 @@ def plot_elbow_vs_classes(data):
                 elbows[ds][method] = SENTINEL
                 continue
             full_acc = means[budgets.index("all")]
-            target = full_acc * 0.90
+            target = full_acc * Decimal("0.90")
             elbow = SENTINEL
             for b, m in zip(budgets, means):
                 if b == "all":
@@ -251,7 +256,7 @@ def compute_elbow_table(data):
                 row_vals.append("—")
                 continue
             full_acc = means[budgets.index("all")]
-            target = full_acc * 0.90
+            target = full_acc * Decimal("0.90")
             elbow = ">100"
             for b, m in zip(budgets, means):
                 if b == "all":
@@ -296,7 +301,7 @@ def compute_low_data_table(data):
             accs = [c["accuracy"] for k, c in cells.items()
                     if c.get("budget") == "10" and "accuracy" in c]
             if accs:
-                m, s = np.mean(accs), np.std(accs)
+                m, s = st.mean(accs), (st.stdev(accs) if len(accs) > 1 else 0)
                 row_vals.append(f"{m:.3f} ± {s:.3f}")
                 row_means.append(m)
             else:
@@ -318,7 +323,7 @@ def compute_low_data_table(data):
 def print_full_summary(data):
     """Print full results table for all datasets."""
     print("\n" + "=" * 90)
-    print("Full Results Summary (mean ± std over 3 seeds)")
+    print("Full Results Summary (mean ± sample SD across seeds)")
     print("=" * 90)
 
     for ds in DATASETS:
@@ -345,7 +350,7 @@ def print_full_summary(data):
                 accs = [c["accuracy"] for k, c in cells.items()
                         if c.get("budget") == b and "accuracy" in c]
                 if accs:
-                    row += f" {np.mean(accs):.4f} ± {np.std(accs):.4f}  "
+                    row += f" {st.mean(accs):.4f} ± {(st.stdev(accs) if len(accs) > 1 else 0):.4f}  "
                 else:
                     row += f" {'err/skip':>20}"
             print(row)

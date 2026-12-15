@@ -31,7 +31,7 @@ The test split of every dataset is fixed (`SPLIT_SEED = 42`).
 The control experiments of the revision (Section 3.4 of the paper) reuse the same subsamples and test sets:
 
 - `fixed_epochs`: M-CNN and M-ViT trained for a fixed 30 epochs without validation, on all samples of the budget
-  (`REV_PART=all`) or on the 85 % training part of the main protocol (`REV_PART=matched`); 15 and 60 epochs via
+  (`REV_PART=all`) or on the main training subset at 10 and 20 images per class (about 85%, `REV_PART=matched`); 15 and 60 epochs via
   `REV_EPOCHS`;
 - `frozen_lr`: the same L2-normalized logistic regression on frozen EfficientNet-B0, ViT-B/16 and CLIP features,
   with C = 1, fixed C in {0.1, 10, 100}, or C chosen by stratified k-fold cross-validation inside the training
@@ -42,7 +42,7 @@ The control experiments of the revision (Section 3.4 of the paper) reuse the sam
 ```
 configs/datasets.json      dataset sources, pinned revisions, class counts, terms of use
 configs/test_exclusions.json  SHA-256 exclusions for each evaluated test set
-configs/dup_report_20261214.json  hashes, paired class labels and positions in the source releases
+configs/dup_report_20261214.json  hashes, paired class labels and split positions for the 15 excluded images
 configs/former_datasets.json  the two datasets of the first version that were removed
 configs/training.json      summary of the training settings (the constants in the scripts are authoritative)
 scripts/                   experiment, analysis and figure scripts
@@ -56,10 +56,11 @@ results/summary/           numbers.json (main and control analyses), summary.md 
 supplementary/supplementary.pdf  Supplementary Material of the paper (Tables S1-S41)
 ```
 
-Each result cell stores budget, seed, number of training samples, accuracy and macro-F1 on the test split; the
-probe cells also store the chosen C. For DS2, DS3 and DS6, accuracy and macro-F1 exclude exact training
+Each result cell stores budget, seed, number of training samples, accuracy and macro-F1 on the test split.
+Only the frozen logistic-regression controls record C in each cell. M-CLIP uses C = 1 throughout. For DS2, DS3 and DS6, accuracy and macro-F1 exclude exact training
 matches. The fields ending in `_full_test` use the same predictions before exclusion. Each adjacent
 `.preds.json` contains ordered test hashes, zero-based excluded positions, labels and predictions by cell.
+Summaries use the per-seed scores stored to four decimal places. We use decimal half-up rounding for display.
 DS1 and DS5 retain their previous results. No per-image predictions were saved for them.
 
 ## Supplementary Material
@@ -92,7 +93,7 @@ revisions in `configs/datasets.json` and respect their terms.
 | DS2 | Plant Pathology 2021 (FGVC8) | `wuhuhuhu123/plant-pathology-2021` on Hugging Face (`8b6720d`), unofficial mirror; we use its stratified validation split from the challenge training images | original competition terms |
 | DS3 | PlantDoc (cropped classification set) | `pratikkayal/PlantDoc-Dataset` on GitHub (`5467f60`) | CC BY 4.0 repository licence; images collected from the web by the dataset authors |
 | DS5 | PlantVillage, the 34 classes not used in DS1, author split lists | `mohanty/PlantVillage` on Hugging Face (`9e97599`) | CC BY-SA 3.0 |
-| DS6 | IP102 insect pests | `EnmmmmOvO/insect-pest-dataset` on Hugging Face (`5d1b759`), mirror of `xpwu95/IP102` | academic use |
+| DS6 | Insect pests | Train and test splits of [EnmmmmOvO/insect-pest-dataset on Hugging Face](https://huggingface.co/datasets/EnmmmmOvO/insect-pest-dataset/blob/5d1b759111eb34fb5925f68e62713c534d9a917e/README.md) | The dataset card lists MIT. Check image rights before reuse. |
 
 Caveats that matter for interpreting the results:
 
@@ -110,7 +111,8 @@ Caveats that matter for interpreting the results:
   In the DS2 release the three images carry rust in validation and complex in training.
   The DS6 finding concerns the Hugging Face splits. We did not verify their identity to the IP102 source lists.
   The DS2 test set retains one internal pair. No match occurred among the 433 images on DS1 or in the
-  reconstructed 5,000-image sample on DS5. Five matches on DS5 were outside that sample.
+  reconstructed 5,000-image sample on DS5. Five more matches on DS5 and one on DS6 fell outside the evaluated samples.
+  For these six we provide hashes only, under `test_split_sha256_also_in_train` in `configs/test_exclusions.json`.
   The check does not detect recoded images or different views of the same leaf. The inner validation
   splits and cross-validation folds on DS1 and DS5 can share leaves with their training subsets.
 - The first version of the paper used two other datasets, which were removed because their licence and provenance could
@@ -158,6 +160,7 @@ Control experiments (results go to `results/revision_rerun/` unless `REV_OUT` is
 python scripts/run_revision_experiments.py --exp fixed_epochs --dataset DS1 --methods M-CNN,M-ViT
 REV_PART=matched REV_TAG=p85 python scripts/run_revision_experiments.py --exp fixed_epochs --dataset DS1 --budgets 10,20
 REV_EPOCHS=15 REV_TAG=e15 python scripts/run_revision_experiments.py --exp fixed_epochs --dataset DS1 --methods M-CNN
+REV_EPOCHS=60 REV_TAG=e60 python scripts/run_revision_experiments.py --exp fixed_epochs --dataset DS1 --methods M-CNN
 REV_TAG=hi python scripts/run_revision_experiments.py --exp fixed_epochs --dataset DS1 --budgets 50,100,all
 REV_VARIANTS=full:matched:full_C0.1:full_C10 python scripts/run_revision_experiments.py --exp frozen_lr --dataset DS1
 REV_VARIANTS=full_cvC:full_C100 REV_ALL_SEEDS=42 python scripts/run_revision_experiments.py --exp frozen_lr --dataset DS1

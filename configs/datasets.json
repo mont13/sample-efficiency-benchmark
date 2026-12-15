@@ -58,7 +58,7 @@
     "prepare": "python scripts/download_plantvillage_noapple.py"
   },
   "DS6": {
-    "name": "IP102 Insect Pests",
+    "name": "Insect Pests (Hugging Face)",
     "type": "huggingface",
     "hf_id": "EnmmmmOvO/insect-pest-dataset",
     "num_classes": 102,
@@ -66,8 +66,8 @@
     "test_size": 22619,
     "evaluated_after_exclusion": 4999,
     "domain": "insect_pest",
-    "note": "Fine-grained classification, variable image sizes",
+    "note": "Train and test splits supplied by the Hugging Face release. Image-level correspondence to the original IP102 split lists was not verified.",
     "revision": "5d1b759111eb34fb5925f68e62713c534d9a917e",
-    "terms": "mirror of IP102 (https://github.com/xpwu95/IP102), free for academic use according to the original authors"
+    "terms": "The pinned Hugging Face dataset card lists MIT. Check image rights with the source before reuse."
   }
 }

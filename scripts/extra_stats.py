@@ -10,11 +10,15 @@
 Inputs: SE_RESULTS_DIR (main runs), REV_RESULTS_DIR (revision runs), SE_DATASETS (comma list).
 """
 import json
+from decimal import Decimal, ROUND_HALF_UP, getcontext
 import os
 import statistics
 from pathlib import Path
 
 import numpy as np
+
+# Keep per-seed scores decimal through aggregation and round only for display.
+getcontext().rounding = ROUND_HALF_UP
 
 MAIN = Path(os.environ["SE_RESULTS_DIR"])
 REV = Path(os.environ["REV_RESULTS_DIR"])
@@ -24,7 +28,7 @@ BUDGETS = ["2", "5", "10", "20", "50", "100", "all"]
 
 
 def cells(path):
-    d = json.load(open(path))
+    d = json.load(open(path), parse_float=Decimal)
     return d.get("cells", d)
 
 

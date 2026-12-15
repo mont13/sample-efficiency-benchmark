@@ -15,10 +15,14 @@ Usage: see README.md (Reproducing tables, statistics and figures); REV_RESULTS_D
 """
 import argparse
 import json
+from decimal import Decimal, ROUND_HALF_UP, getcontext
 import os
 import re
 import statistics as st
 from pathlib import Path
+
+# Keep per-seed scores decimal through aggregation and round only for display.
+getcontext().rounding = ROUND_HALF_UP
 
 DATASETS = ["DS1", "DS2", "DS3", "DS5", "DS6"]
 PIPES = ["M-CNN", "M-ViT", "M-CLIP"]
@@ -34,7 +38,7 @@ def hi_coverage():
         got = []
         for m in ("M-CNN", "M-ViT"):
             p = Path(rev) / f"fixed_epochs_hi_{ds}_{m}.json"
-            c = json.loads(p.read_text())["cells"] if p.exists() else {}
+            c = json.loads(p.read_text(), parse_float=Decimal)["cells"] if p.exists() else {}
             got.append({b for b in have if sum(k.startswith(f"{b}_seed") and "accuracy" in v for k, v in c.items()) == 10})
         for b in got[0] & got[1]:
             have[b].append(ds)
@@ -52,7 +56,7 @@ BUDGETS = ["2", "5", "10", "20", "50", "100", "all"]
 
 
 def cells(path):
-    r = json.loads(Path(path).read_text())
+    r = json.loads(Path(path).read_text(), parse_float=Decimal)
     res = r.get("results") or r.get("cells") or {}
     out = {}
     for k, v in res.items():
@@ -122,7 +126,7 @@ def main():
           'title: "Supplementary material: How Many Labeled Samples Do Agricultural Image Classifiers '
           'Actually Need? A Cross-Method Sample Efficiency Benchmark"',
           "geometry: margin=2cm",
-          "fontsize: 9pt",
+          "fontsize: 10pt",
           # small font and padding in all long tables
           "header-includes:",
           "  - \\usepackage{etoolbox}",
@@ -133,17 +137,19 @@ def main():
           "All values are test accuracy or macro-F1, averaged over ten seeds (42, 101, 123, 202, 303, 404, 456, "
           "505, 606, 789) unless stated otherwise. Budgets are labeled samples per class; "
           "*all* is the full training set.", "",
+          "We computed summaries from per-seed scores stored to four decimal places and used decimal half-up rounding only for display. "
+          "Recalculating scores from individual predictions can change the last digit shown.", "",
           "- **M-CNN, M-ViT, M-CLIP**: the three pipelines of the main protocol (Section 3.2).",
           "- **M-CNN fixed, M-ViT fixed**: trained for a fixed 30 epochs without validation on all samples "
           "of the budget (budgets 2--20 on all datasets). **fixed+hi** denotes the same runs including "
           f"{hi_coverage()}." + NOT_RUN,
-          "- **fixed p85**: fixed 30 epochs on exactly the 85 % training part of the main protocol "
+          "- **fixed p85**: fixed 30 epochs on the training subset of the main protocol, about 85% of the selected images "
           "(budgets 10 and 20).",
           f"- **fixed e15, fixed e60**: M-CNN fixed with 15 or 60 epochs ({EPOCH_DS}, budgets 2--20).",
           "- **EffNet-LR, ViT-LR, CLIP-LR**: identical L2-normalized logistic-regression probe on frozen "
           "EfficientNet-B0, ViT-B/16 and CLIP ViT-B/32 features with C = 1; **cvC**: C chosen by "
           "stratified k-fold cross-validation inside the training samples; **C0.1, C10, C100**: fixed C "
-          "(sensitivity only); **matched**: probe fitted on the images M-CNN is trained on (all selected images at budgets 2 and 5, the 85 % training part from 10 upward).",
+          "(sensitivity only); **matched**: probe fitted on the images M-CNN is trained on (all selected images at budgets 2 and 5, approximately 85% from 10 upward).",
           "- In difference tables, each cell is the mean paired difference in percentage points "
           "(first minus second pipeline) and, in brackets, the number of seeds in which the first "
           "pipeline was more accurate. A dash means that the control was not run at that budget.",
@@ -182,7 +188,7 @@ def main():
         n += 1
         L += [f"## Table S{n}. Friedman tests of the three main pipelines for dataset subsets (datasets as blocks)", "",
               "| Budget | " + " | ".join(x.partition("=")[0] for x in a.friedman) + " |", "|---|" + "---|" * len(a.friedman)]
-        frs = [json.loads(Path(x.partition("=")[2]).read_text())["friedman"] for x in a.friedman]
+        frs = [json.loads(Path(x.partition("=")[2]).read_text(), parse_float=Decimal)["friedman"] for x in a.friedman]
         for b in BUDGETS:
             row = ["–" if not fr.get(b) else f"$\\chi^2$ = {fr[b]['chi2']:.2f}, p = {fr[b]['p']:.3f} (n = {fr[b]['n']})" for fr in frs]
             L.append(f"| {b} | " + " | ".join(row) + " |")
@@ -250,7 +256,7 @@ def main():
                 for path in sorted(folder.glob(f"*{ds}_*.json")):
                     if path.name.endswith(".preds.json"):
                         continue
-                    d = json.loads(path.read_text())
+                    d = json.loads(path.read_text(), parse_float=Decimal)
                     if d.get("experiment") == "frozen_lr":
                         name = d["backbone"] + "-LR " + d["variant"].replace("full_", "")
                     elif "experiment" in d:
