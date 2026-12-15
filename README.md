@@ -8,10 +8,10 @@ Code, configurations and per-run results for the paper
 
 Mendel University in Brno, Faculty of Business and Economics.
 
-**Data version.** The results and PDF included in this revision still use the full test samples.
-The exclusion lists and scoring code below describe the updated protocol. The replacement results,
-prediction files, archive of earlier scores and Table S41 are not yet included. The commands for
-regenerating S41 require those files.
+**Test sets.** The original Cropped-PlantDoc split contains 11 test images that also appear in
+training. Eight have conflicting class labels. We checked all five datasets and excluded exact
+training matches from evaluation. Table S41 compares the same predictions before and after the
+exclusions. The earlier results in `results/before_test_exclusion/` come from separate fits.
 
 ## What the benchmark does
 
@@ -180,7 +180,7 @@ Hardware for the current results:
 
 A seed fixes the selected images, but trained networks are not bit-identical across GPU types.
 
-## Reproducing tables, statistics and figures from the published results
+## Reproducing tables, statistics and figures from the included results
 
 ```bash
 export SE_RESULTS_DIR=results/main REV_RESULTS_DIR=results/revision
@@ -195,7 +195,7 @@ python scripts/make_supplementary.py --main results/main --summary out/summary.m
   --before results/before_correction --mapped results/before_test_exclusion/main
 ```
 
-`make_revision_tables.py` writes `numbers.json`, `summary.md` and the LaTeX tables; the published copies are in
+`make_revision_tables.py` writes `numbers.json`, `summary.md` and the LaTeX tables; the corresponding files are in
 `results/summary/`.
 
 ## Licence and acknowledgement

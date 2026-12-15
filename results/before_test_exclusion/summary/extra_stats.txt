@@ -1,0 +1,11 @@
+F1 vs accuracy: same first place 33/35, same full ranking 24/35
+first place changed: DS5@5: acc M-CLIP, F1 M-CNN; DS6@100: acc M-ViT, F1 M-CNN
+CLIP-LR cvC budget 20: C >= 10 in 48 of 50 runs
+CLIP-LR cvC budget 50: C >= 10 in 50 of 50 runs
+CLIP-LR cvC budget 100: C >= 10 in 50 of 50 runs
+CLIP-LR cvC budget all: C >= 10 in 14 of 14 runs
+DS1 full data: M-CNN acc 0.987 F1 0.988, M-ViT acc 0.982 F1 0.983, M-CLIP acc 0.956 F1 0.961
+DS2 full data: M-CNN acc 0.918 F1 0.896, M-ViT acc 0.816 F1 0.796, M-CLIP acc 0.804 F1 0.778
+DS3 full data: M-CNN acc 0.596 F1 0.590, M-ViT acc 0.567 F1 0.560, M-CLIP acc 0.589 F1 0.548
+DS5 full data: M-CNN acc 0.997 F1 0.996, M-ViT acc 0.983 F1 0.973, M-CLIP acc 0.954 F1 0.933
+DS6 full data: M-CNN acc 0.695 F1 0.615, M-ViT acc 0.625 F1 0.546, M-CLIP acc 0.567 F1 0.396
