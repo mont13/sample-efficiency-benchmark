@@ -1,12 +1,6 @@
 # How Many Labeled Samples Do Agricultural Image Classifiers Actually Need?
 
-Code, configurations and per-run results for the paper
-
-> M. Jaroš, T. Pitner, O. Trenz. *How Many Labeled Samples Do Agricultural Image Classifiers Actually Need?
-> A Cross-Method Sample Efficiency Benchmark.* Computer Science and Information Systems (ComSIS), manuscript
-> ComSIS-2026-0791, in revision.
-
-Mendel University in Brno, Faculty of Business and Economics.
+Code, configurations and per-run results for the paper (authors anonymized for review).
 
 **Test sets.** The original Cropped-PlantDoc split contains 11 test images that also appear in
 training. Eight have conflicting class labels. We checked all five datasets and excluded exact
@@ -210,4 +204,4 @@ python scripts/make_supplementary.py --main results/main --summary out/summary.m
 
 Code: MIT licence (see `LICENSE`). Results files: CC BY 4.0. Datasets: see the table above.
 
-This research was supported by the Internal Grant Agency of Mendel University in Brno through the Faculty of Business and Economics (IGA PEF MENDELU), projects IGA26-PEF-TP-017 (Advanced Methods for Dataset Creation) and IGA26-PEF-DP-009. This work was supported by the Ministry of Education, Youth and Sports of the Czech Republic through the e-INFRA CZ (ID:90254).
+This work was supported by the Ministry of Education, Youth and Sports of the Czech Republic through the e-INFRA CZ (ID:90254).

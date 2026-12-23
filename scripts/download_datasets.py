@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Author: Miroslav Jaroš, Mendel University in Brno
 # SPDX-License-Identifier: MIT
 """Download and prepare the Hugging Face datasets (DS2, DS6) and check the local ones for sample efficiency experiments."""
 

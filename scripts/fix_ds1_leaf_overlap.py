@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Author: Miroslav Jaroš, Mendel University in Brno
 # SPDX-License-Identifier: MIT
 """
 Remove from the DS1 test split (PlantVillage Apple, 4 classes, dataset authors' split) every image of a physical leaf

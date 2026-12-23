@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Author: Miroslav Jaroš, Mendel University in Brno
 # SPDX-License-Identifier: MIT
 """
 Revision experiments for ComSIS-2026-0791 (reviewer points AE-1, R1-1, R1-2, R2-1, R2-2).

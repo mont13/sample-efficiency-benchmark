@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Author: Miroslav Jaroš, Mendel University in Brno
 # SPDX-License-Identifier: MIT
 """
 Historical three-seed analysis only. Use make_revision_tables.py for the revised paper.

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Author: Miroslav Jaroš, Mendel University in Brno
 # SPDX-License-Identifier: MIT
 """
 Prepare DS5: PlantVillage color images of all NON-Apple classes (34 classes),

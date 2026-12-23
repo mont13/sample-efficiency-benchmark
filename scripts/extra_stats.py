@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Author: Miroslav Jaroš, Mendel University in Brno
 # SPDX-License-Identifier: MIT
 """Extra numbers quoted in the ComSIS revision text that make_revision_tables.py does not print.
 
